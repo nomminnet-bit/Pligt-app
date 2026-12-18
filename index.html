@@ -52,7 +52,6 @@
       <!-- FANE 1: I DAG -->
       <section id="view-today" class="view active">
         <div class="card hero-card">
-        <div class="card">
           <div class="row-between">
             <span class="label-small">Din status i dag</span>
             <span id="load-text" class="badge">0 / 5 point</span>
@@ -66,12 +65,14 @@
             <button type="button" class="pill-btn" data-status="busy">Travl</button>
             <button type="button" class="pill-btn" data-status="away">Ikke hjemme</button>
           </div>
-        </div><div class="card cat-card">
-          <div class="row-between mb-8">
+        </div>
+
+        <div id="cat-check-card" class="card cat-card">
+          <div id="cat-check-header" class="row-between cat-header">
             <span class="label-small">🐾 Katte-tjek i dag</span>
             <span id="cat-check-count" class="badge">0 / 4</span>
           </div>
-          <div id="cat-check-grid" class="cat-grid"></div>
+          <div id="cat-check-grid" class="cat-grid mt-8"></div>
         </div>
 
         <h2 class="section-title">Dine opgaver i dag</h2>
@@ -93,7 +94,7 @@
 
       <!-- FANE 2: UGEPLAN -->
       <section id="view-week" class="view hidden">
-        <p class="muted small mb-12">Tryk på en dag for at markere travlhed, ude-aftaler eller en kort note. Appen bruger det til at vurdere udskydelser.</p>
+        <p class="muted small mb-12">Tryk på en dag for at se planlagte pligter eller markere travlhed, ude-aftaler og noter.</p>
         <div id="week-list" class="week-list"></div>
       </section>
 
@@ -150,10 +151,23 @@
               <button type="button" id="btn-toggle-bulk" class="btn btn-ghost btn-sm">Hurtig-tilføj</button>
             </div>
 
-            <form id="product-form" class="inline-form">
-              <input type="text" id="product-name-input" placeholder="Varenavn (f.eks. Mælk)" required>
-              <input type="number" id="product-price-input" class="input-price" step="0.5" min="0" placeholder="Kr." required>
-              <button type="submit" class="btn btn-primary btn-sm">Gem</button>
+            <form id="product-form">
+              <div class="inline-form mb-8">
+                <input type="text" id="product-name-input" placeholder="Varenavn (f.eks. Mælk)" required>
+                <input type="number" id="product-price-input" class="input-price" step="0.5" min="0" placeholder="Kr." required>
+              </div>
+              <div class="inline-form">
+                <select id="product-category-input">
+                  <option value="andet">Kategori: Andet</option>
+                  <option value="groent">Frugt & grønt</option>
+                  <option value="koel">Køl & mejeri</option>
+                  <option value="koed">Kød & pålæg</option>
+                  <option value="toer">Tørvarer & brød</option>
+                  <option value="frost">Frost</option>
+                  <option value="husholdning">Husholdning & kat</option>
+                </select>
+                <button type="submit" class="btn btn-primary btn-sm">Gem</button>
+              </div>
             </form>
 
             <div id="bulk-product-box" class="bulk-box hidden">
@@ -202,7 +216,7 @@
 
         <div id="seed-banner" class="card info-card hidden">
           <p><strong>Kom hurtigt i gang</strong></p>
-          <p class="small muted">Vil du indlæse standardopgaverne til jeres 1-værelses (Støvsugning, Oprydning, Overflader, Opvask og Rede katten)? Du kan altid rette eller slette dem bagefter.</p>
+          <p class="small muted">Vil du indlæse standardopgaverne til jeres 1-værelses (Støvsugning, Oprydning, Overflader og Opvask)? Du kan altid rette eller slette dem bagefter.</p>
           <button id="btn-seed-tasks" class="btn btn-primary btn-sm mt-8">Indlæs standardopgaver</button>
         </div>
 
@@ -268,7 +282,7 @@
 
         <div class="card">
           <h3>Om appen</h3>
-          <button id="btn-open-changelog" class="btn btn-ghost btn-full mb-12">Se opdateringer & versioner (v3.0)</button>
+          <button id="btn-open-changelog" class="btn btn-ghost btn-full mb-12">Se opdateringer & versioner (v4.0)</button>
           <button id="btn-logout" class="btn btn-danger btn-full">Log ud</button>
         </div>
       </section>
@@ -455,6 +469,18 @@
           Ca.-pris (kr.)
           <input type="number" id="edit-product-price" step="0.5" min="0" required>
         </label>
+        <label class="field">
+          Kategori i supermarked
+          <select id="edit-product-category">
+            <option value="andet">Andet</option>
+            <option value="groent">Frugt & grønt</option>
+            <option value="koel">Køl & mejeri</option>
+            <option value="koed">Kød & pålæg</option>
+            <option value="toer">Tørvarer & brød</option>
+            <option value="frost">Frost</option>
+            <option value="husholdning">Husholdning & kat</option>
+          </select>
+        </label>
         <div class="modal-actions">
           <button type="button" id="btn-delete-product" class="btn btn-danger">Slet</button>
           <div class="spacer"></div>
@@ -488,6 +514,7 @@
   <div id="modal-day" class="modal hidden">
     <div class="modal-card">
       <h2 id="modal-day-title">Rediger dag</h2>
+      <div id="day-tasks-preview" class="callout mb-12"></div>
       <form id="day-form">
         <input type="hidden" id="day-date-input">
         <label class="field">
@@ -525,6 +552,15 @@
       <div class="changelog-list">
         <div class="changelog-item">
           <span class="badge ok">v4.0 · Seneste</span>
+          <ul>
+            <li>Katte-tjek på forsiden (Vand, Mad, Kattebakke, Rede pels) som klapper sammen ved 4/4.</li>
+            <li>Indkøbsliste grupperet efter supermarkedets kategorier, ingen dubletter og −/+ antal.</li>
+            <li>Ugeplan viser nu dagens planlagte opgaver når man trykker på en dag.</li>
+            <li>Hero-farvetone på forsiden, bløde klik-animationer og haptisk feedback.</li>
+          </ul>
+        </div>
+        <div class="changelog-item">
+          <span class="badge">v3.0</span>
           <ul>
             <li>Nyt navn (Det Skøre Hus) og perserkat-logo til hjemmeskærmen.</li>
             <li>Personlige farvetemaer & kantfarver pr. telefon (Grøn, Pink, Soft Rose, Lavendel m.fl.).</li>
@@ -569,6 +605,6 @@
     <button id="toast-undo" class="toast-btn">Fortryd</button>
   </div>
 
-  <script type="module" src="./app.js?v=3"></script>
+  <script type="module" src="./app.js?v=4"></script>
 </body>
 </html>
