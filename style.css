@@ -54,6 +54,7 @@ body {
 .hidden { display: none !important; }
 .muted { color: var(--muted); }
 .small { font-size: 0.85rem; }
+.mb-8 { margin-bottom: 8px; }
 .mb-12 { margin-bottom: 12px; }
 .mt-8 { margin-top: 8px; }
 .no-margin { margin: 0; }
@@ -340,7 +341,26 @@ body {
   font-weight: 700;
 }
 
-/* KLARET I DAG (SAMMENKLAPPELIG) */
+/* PRISKLASSE-TAGS */
+.tag-cheap {
+  background: rgba(22, 163, 74, 0.16);
+  color: var(--success);
+  font-weight: 700;
+}
+
+.tag-medium {
+  background: rgba(217, 119, 6, 0.18);
+  color: var(--warning);
+  font-weight: 700;
+}
+
+.tag-luxury {
+  background: var(--partner-bg);
+  color: var(--partner-color);
+  font-weight: 700;
+}
+
+/* KLARET I DAG */
 .done-details {
   margin-top: 22px;
   background: var(--surface);
@@ -386,31 +406,148 @@ body {
   color: var(--muted);
 }
 
-/* SUBTABS & CHECKLISTS */
+/* SUBTABS & FILTER PILLS */
 .subtabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  gap: 4px;
   background: var(--surface);
   border: 1px solid var(--border);
   padding: 4px;
   border-radius: 12px;
 }
 
+.subtabs-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
 .subtab-btn {
   border: none;
   background: transparent;
   color: var(--muted);
-  padding: 9px 10px;
+  padding: 9px 4px;
   border-radius: 9px;
-  font-size: 0.9rem;
+  font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .subtab-btn.active {
   background: var(--primary);
   color: var(--primary-text);
+}
+
+.filter-pills {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.filter-btn {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  padding: 6px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filter-btn.active {
+  background: var(--primary);
+  color: var(--primary-text);
+  border-color: var(--primary);
+}
+
+/* INDKØB TOTAL-BAR & VAREDATABASE */
+.total-bar {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--primary);
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.9rem;
+}
+
+.price-pill {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.input-price {
+  width: 82px !important;
+  flex: 0 0 82px !important;
+}
+
+.input-qty {
+  width: 58px !important;
+  flex: 0 0 58px !important;
+  text-align: center;
+}
+
+.bulk-box {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.95rem;
+  font-family: inherit;
+  resize: vertical;
+}
+
+/* INGREDIENS-BYGGER I RET-MODAL */
+.ing-builder {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+  margin-top: 8px;
+}
+
+.ing-inputs {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+
+.ing-inputs input:first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.ing-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.ing-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 0.88rem;
 }
 
 .inline-form {
@@ -422,8 +559,10 @@ body {
 .inline-form input,
 .inline-form select {
   flex: 1;
+  min-width: 0;
 }
 
+/* CHECKLISTS */
 .check-list {
   display: flex;
   flex-direction: column;
@@ -467,7 +606,8 @@ body {
   transition: background 0.15s ease, border-color 0.15s ease;
 }
 
-.check-item.done .check-box {
+.check-item.done .check-box,
+.check-box.checked {
   background: var(--success);
   border-color: var(--success);
 }
@@ -495,7 +635,7 @@ body {
   color: var(--danger);
 }
 
-/* TASK CARDS */
+/* TASK & RECIPE CARDS */
 .task-list {
   display: flex;
   flex-direction: column;
@@ -631,7 +771,7 @@ input, select {
 .btn-ghost { background: var(--surface-2); color: var(--text); }
 .btn-danger { background: var(--danger); color: #ffffff; }
 
-/* BOTTOM NAV (5 FANER MED SVG) */
+/* BOTTOM NAV */
 .bottom-nav {
   position: fixed;
   bottom: 0;
