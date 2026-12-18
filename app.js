@@ -19,6 +19,8 @@ import {
 const state = {
   tasks: [],
   days: {},
+  shopping: [],
+  projects: [],
   settings: {
     nameMe: "Mig",
     namePartner: "Kæresten",
@@ -28,13 +30,14 @@ const state = {
   deviceRole: localStorage.getItem("pligt_role") || "me",
   theme: localStorage.getItem("pligt_theme") || "system",
   activeTab: "today",
+  activeSubtab: "shopping",
   postponeTaskId: null,
   lastUndo: null,
   undoTimer: null,
   unsubscribers: []
 };
 
-// --- DATO-HJÆLPERE (lokal tid, undgår tidszone-fejl) ---
+// --- DATO-HJÆLPERE ---
 function formatDate(date) {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, "0");
@@ -125,6 +128,12 @@ function getOwnerLabel(task) {
     return `Skifte-tur (${getRoleName(turn)}s tur)`;
   }
   return "";
+}
+
+function getSimpleOwnerLabel(owner) {
+  if (owner === "me") return state.settings.nameMe;
+  if (owner === "partner") return state.settings.namePartner;
+  return "Fælles";
 }
 
 function getDayStatus(dateStr, role) {
@@ -223,6 +232,20 @@ function startListeners() {
     renderAll();
   });
 
+  const unsubShopping = onSnapshot(collection(db, "shopping"), (snap) => {
+    state.shopping = snap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => Number(!!a.done) - Number(!!b.done) || (b.createdAt || 0) - (a.createdAt || 0));
+    renderLists();
+  });
+
+  const unsubProjects = onSnapshot(collection(db, "projects"), (snap) => {
+    state.projects = snap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => Number(!!a.done) - Number(!!b.done) || (b.createdAt || 0) - (a.createdAt || 0));
+    renderLists();
+  });
+
   const unsubSettings = onSnapshot(doc(db, "meta", "settings"), (snap) => {
     if (snap.exists()) {
       state.settings = { ...state.settings, ...snap.data() };
@@ -231,7 +254,7 @@ function startListeners() {
     renderAll();
   });
 
-  state.unsubscribers.push(unsubTasks, unsubDays, unsubSettings);
+  state.unsubscribers.push(unsubTasks, unsubDays, unsubShopping, unsubProjects, unsubSettings);
 }
 
 // --- RENDERING ---
@@ -239,6 +262,7 @@ function renderAll() {
   renderHeader();
   renderToday();
   renderWeek();
+  renderLists();
   renderTasksTab();
   syncSettingsInputs();
 }
@@ -247,7 +271,8 @@ function renderHeader() {
   const titles = {
     today: "I dag",
     week: "Ugeplan",
-    tasks: "Opgaver",
+    lists: "Fælles lister",
+    tasks: "Faste pligter",
     settings: "Indstillinger"
   };
   document.getElementById("header-title").textContent = titles[state.activeTab];
@@ -263,12 +288,10 @@ function renderToday() {
   const myTasks = getTasksForDate(today, role);
   const load = myTasks.reduce((s, t) => s + (Number(t.weight) || 1), 0);
 
-  // Status-knapper
   document.querySelectorAll("#today-status-pills .pill-btn").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.status === status);
   });
 
-  // Presset-barometer
   const loadText = document.getElementById("load-text");
   const loadFill = document.getElementById("load-fill");
   const loadWarning = document.getElementById("load-warning");
@@ -297,7 +320,6 @@ function renderToday() {
     loadWarning.classList.add("hidden");
   }
 
-  // Mine opgaver i dag
   const listEl = document.getElementById("today-task-list");
   if (myTasks.length === 0) {
     listEl.innerHTML = `<div class="empty-state">Alt klaret for i dag! 🎉</div>`;
@@ -305,7 +327,6 @@ function renderToday() {
     listEl.innerHTML = myTasks.map((t) => renderTodayTaskCard(t, false)).join("");
   }
 
-  // Øvrige opgaver i dag (den andens opgaver / tur)
   const otherTasks = state.tasks.filter(
     (t) => t.dueDate <= today && !isTaskForRole(t, role)
   );
@@ -401,6 +422,64 @@ function renderWeek() {
   container.innerHTML = html;
 }
 
+function renderLists() {
+  // Indkøb & Noter
+  const shopEl = document.getElementById("shopping-list");
+  const clearShopBtn = document.getElementById("btn-clear-shopping");
+  const hasDoneShop = state.shopping.some((i) => i.done);
+  clearShopBtn.classList.toggle("hidden", !hasDoneShop);
+
+  if (state.shopping.length === 0) {
+    shopEl.innerHTML = `<div class="empty-state">Listen er tom. Skriv ting I mangler her – så glemmer I det ikke i butikken.</div>`;
+  } else {
+    shopEl.innerHTML = state.shopping
+      .map(
+        (item) => `
+        <div class="check-item ${item.done ? "done" : ""}">
+          <button class="check-box" data-list-action="toggle-shop" data-id="${item.id}">
+            ${item.done ? "✓" : ""}
+          </button>
+          <div class="check-body">
+            <div class="check-title">${escapeHtml(item.text)}</div>
+            ${item.addedBy ? `<div class="small muted">Tilføjet af ${escapeHtml(getRoleName(item.addedBy))}</div>` : ""}
+          </div>
+          <button class="icon-delete" title="Slet" data-list-action="del-shop" data-id="${item.id}">✕</button>
+        </div>
+      `
+      )
+      .join("");
+  }
+
+  // Projekter (Engangsopgaver)
+  const projEl = document.getElementById("projects-list");
+  const clearProjBtn = document.getElementById("btn-clear-projects");
+  const hasDoneProj = state.projects.some((i) => i.done);
+  clearProjBtn.classList.toggle("hidden", !hasDoneProj);
+
+  if (state.projects.length === 0) {
+    projEl.innerHTML = `<div class="empty-state">Ingen projekter endnu. Tilføj ting der skal ordnes på et tidspunkt (f.eks. skuret).</div>`;
+  } else {
+    projEl.innerHTML = state.projects
+      .map(
+        (item) => `
+        <div class="check-item ${item.done ? "done" : ""}">
+          <button class="check-box" data-list-action="toggle-proj" data-id="${item.id}">
+            ${item.done ? "✓" : ""}
+          </button>
+          <div class="check-body">
+            <div class="check-title">${escapeHtml(item.text)}</div>
+            <div class="task-meta">
+              <span class="tag">${escapeHtml(getSimpleOwnerLabel(item.owner))}</span>
+            </div>
+          </div>
+          <button class="icon-delete" title="Slet" data-list-action="del-proj" data-id="${item.id}">✕</button>
+        </div>
+      `
+      )
+      .join("");
+  }
+}
+
 function renderTasksTab() {
   const seedBanner = document.getElementById("seed-banner");
   const listEl = document.getElementById("all-tasks-list");
@@ -442,7 +521,6 @@ function syncSettingsInputs() {
   document.getElementById("setting-limit-normal").value = state.settings.limitNormal;
   document.getElementById("setting-limit-busy").value = state.settings.limitBusy;
 
-  // Opdater dropdown-tekster med jeres navne
   const roleSelect = document.getElementById("setting-device-role");
   roleSelect.options[0].text = state.settings.nameMe;
   roleSelect.options[1].text = state.settings.namePartner;
@@ -450,6 +528,10 @@ function syncSettingsInputs() {
   const ownerSelect = document.getElementById("task-owner");
   ownerSelect.options[0].text = state.settings.nameMe;
   ownerSelect.options[1].text = state.settings.namePartner;
+
+  const projOwnerSelect = document.getElementById("project-owner");
+  projOwnerSelect.options[1].text = state.settings.nameMe;
+  projOwnerSelect.options[2].text = state.settings.namePartner;
 }
 
 // --- NAVIGATION ---
@@ -464,10 +546,84 @@ document.querySelectorAll(".nav-btn").forEach((btn) => {
   });
 });
 
+document.querySelectorAll(".subtab-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const sub = btn.dataset.subtab;
+    state.activeSubtab = sub;
+    document.querySelectorAll(".subtab-btn").forEach((b) => b.classList.toggle("active", b === btn));
+    document.getElementById("subview-shopping").classList.toggle("hidden", sub !== "shopping");
+    document.getElementById("subview-projects").classList.toggle("hidden", sub !== "projects");
+  });
+});
+
 document.getElementById("header-profile-badge").addEventListener("click", () => {
   state.deviceRole = getOtherRole(state.deviceRole);
   localStorage.setItem("pligt_role", state.deviceRole);
   renderAll();
+});
+
+// --- FÆLLES LISTER: HANDLINGER ---
+document.getElementById("shopping-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const input = document.getElementById("shopping-input");
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = "";
+  await addDoc(collection(db, "shopping"), {
+    text,
+    done: false,
+    addedBy: state.deviceRole,
+    createdAt: Date.now()
+  });
+});
+
+document.getElementById("project-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const input = document.getElementById("project-input");
+  const text = input.value.trim();
+  const owner = document.getElementById("project-owner").value;
+  if (!text) return;
+  input.value = "";
+  await addDoc(collection(db, "projects"), {
+    text,
+    owner,
+    done: false,
+    createdAt: Date.now()
+  });
+});
+
+document.getElementById("view-lists").addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-list-action]");
+  if (!btn) return;
+  const { listAction, id } = btn.dataset;
+
+  if (listAction === "toggle-shop") {
+    const item = state.shopping.find((i) => i.id === id);
+    if (item) await updateDoc(doc(db, "shopping", id), { done: !item.done });
+  } else if (listAction === "del-shop") {
+    await deleteDoc(doc(db, "shopping", id));
+  } else if (listAction === "toggle-proj") {
+    const item = state.projects.find((i) => i.id === id);
+    if (item) await updateDoc(doc(db, "projects", id), { done: !item.done });
+  } else if (listAction === "del-proj") {
+    await deleteDoc(doc(db, "projects", id));
+  }
+});
+
+document.getElementById("btn-clear-shopping").addEventListener("click", async () => {
+  const doneItems = state.shopping.filter((i) => i.done);
+  if (!doneItems.length) return;
+  const batch = writeBatch(db);
+  doneItems.forEach((i) => batch.delete(doc(db, "shopping", i.id)));
+  await batch.commit();
+});
+
+document.getElementById("btn-clear-projects").addEventListener("click", async () => {
+  const doneItems = state.projects.filter((i) => i.done);
+  if (!doneItems.length) return;
+  const batch = writeBatch(db);
+  doneItems.forEach((i) => batch.delete(doc(db, "projects", i.id)));
+  await batch.commit();
 });
 
 // --- DAGENS STATUS (HURTIGSKIFT PÅ FORSIDEN) ---
@@ -532,7 +688,7 @@ document.getElementById("toast-undo").addEventListener("click", async () => {
   await updateDoc(doc(db, "tasks", taskId), snapshot);
 });
 
-// --- SMART UDSKYDELSE (MODSTANDS-LOGIK) ---
+// --- SMART UDSKYDELSE ---
 const modalPostpone = document.getElementById("modal-postpone");
 const postponeDateInput = document.getElementById("postpone-target-date");
 
