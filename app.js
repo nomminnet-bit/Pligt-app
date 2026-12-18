@@ -1,4 +1,4 @@
-import { auth, db } from "./firebase-config.js";
+import { auth, db } from "./firebase-config.js?v=2";
 import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
@@ -21,6 +21,8 @@ const state = {
   days: {},
   shopping: [],
   projects: [],
+  products: [],
+  recipes: [],
   settings: {
     nameMe: "Noah",
     namePartner: "Sofie",
@@ -31,13 +33,17 @@ const state = {
   theme: localStorage.getItem("pligt_theme") || "system",
   activeTab: "today",
   activeSubtab: "shopping",
+  recipeFilter: "all",
+  productSearch: "",
+  draftIngredients: [],
+  shopRecipeId: null,
   postponeTaskId: null,
   lastUndo: null,
   undoTimer: null,
   unsubscribers: []
 };
 
-// --- DATO-HJÆLPERE ---
+// --- HJÆLPERE (DATO, TEKST, PRIS) ---
 function formatDate(date) {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, "0");
@@ -87,6 +93,56 @@ function escapeHtml(str = "") {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+function normalizeName(str = "") {
+  return String(str).trim().toLowerCase();
+}
+
+function parsePrice(val) {
+  if (val === null || val === undefined || val === "") return null;
+  const cleaned = String(val).replace(",", ".").replace(/[^\d.]/g, "");
+  const num = parseFloat(cleaned);
+  return Number.isFinite(num) && num >= 0 ? Math.round(num * 100) / 100 : null;
+}
+
+function formatKr(num) {
+  if (num === null || num === undefined || Number.isNaN(num)) return "";
+  const rounded = Math.round(num * 100) / 100;
+  return Number.isInteger(rounded) ? `${rounded} kr.` : `${rounded.toFixed(2).replace(".", ",")} kr.`;
+}
+
+function findProductByName(name) {
+  const key = normalizeName(name);
+  if (!key) return null;
+  return state.products.find((p) => normalizeName(p.name) === key) || null;
+}
+
+function getIngredientPrice(ing) {
+  const prod = findProductByName(ing.name);
+  const unitPrice = prod ? Number(prod.price) : parsePrice(ing.price);
+  if (unitPrice === null) return null;
+  return unitPrice * (Number(ing.qty) || 1);
+}
+
+function getRecipeTotal(ingredients = []) {
+  let sum = 0;
+  let knownCount = 0;
+  ingredients.forEach((ing) => {
+    const p = getIngredientPrice(ing);
+    if (p !== null) {
+      sum += p;
+      knownCount++;
+    }
+  });
+  return { total: Math.round(sum * 100) / 100, knownCount, totalCount: ingredients.length };
+}
+
+function getPriceTier(total, knownCount) {
+  if (knownCount === 0) return { key: "none", label: "Ingen pris", cls: "" };
+  if (total <= 60) return { key: "cheap", label: "Billig", cls: "tag-cheap" };
+  if (total <= 110) return { key: "medium", label: "Mellem", cls: "tag-medium" };
+  return { key: "luxury", label: "Luksus", cls: "tag-luxury" };
 }
 
 // --- TEMA & PWA ---
@@ -275,6 +331,21 @@ function startListeners() {
     renderLists();
   });
 
+  const unsubProducts = onSnapshot(collection(db, "products"), (snap) => {
+    state.products = snap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => a.name.localeCompare(b.name, "da"));
+    renderProductDatalist();
+    renderLists();
+  });
+
+  const unsubRecipes = onSnapshot(collection(db, "recipes"), (snap) => {
+    state.recipes = snap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => a.name.localeCompare(b.name, "da"));
+    renderLists();
+  });
+
   const unsubSettings = onSnapshot(doc(db, "meta", "settings"), (snap) => {
     if (snap.exists()) {
       state.settings = { ...state.settings, ...snap.data() };
@@ -283,7 +354,15 @@ function startListeners() {
     renderAll();
   });
 
-  state.unsubscribers.push(unsubTasks, unsubDays, unsubShopping, unsubProjects, unsubSettings);
+  state.unsubscribers.push(
+    unsubTasks,
+    unsubDays,
+    unsubShopping,
+    unsubProjects,
+    unsubProducts,
+    unsubRecipes,
+    unsubSettings
+  );
 }
 
 // --- RENDERING ---
@@ -291,6 +370,7 @@ function renderAll() {
   renderHeader();
   renderToday();
   renderWeek();
+  renderProductDatalist();
   renderLists();
   renderTasksTab();
   syncSettingsInputs();
@@ -311,6 +391,14 @@ function renderHeader() {
   document.getElementById("header-profile-name").textContent = getRoleName(state.deviceRole);
   pill.classList.toggle("role-me", state.deviceRole === "me");
   pill.classList.toggle("role-partner", state.deviceRole === "partner");
+}
+
+function renderProductDatalist() {
+  const dl = document.getElementById("products-datalist");
+  if (!dl) return;
+  dl.innerHTML = state.products
+    .map((p) => `<option value="${escapeHtml(p.name)}">${formatKr(p.price)}</option>`)
+    .join("");
 }
 
 function renderToday() {
@@ -353,7 +441,6 @@ function renderToday() {
     loadWarning.classList.add("hidden");
   }
 
-  // Mine opgaver i dag
   const listEl = document.getElementById("today-task-list");
   if (myTasks.length === 0) {
     listEl.innerHTML = `<div class="empty-state">Alt klaret for i dag! 🎉</div>`;
@@ -361,7 +448,6 @@ function renderToday() {
     listEl.innerHTML = myTasks.map((t) => renderTodayTaskCard(t, false)).join("");
   }
 
-  // Den andens opgaver i dag
   const otherTasks = state.tasks.filter(
     (t) => t.dueDate <= today && !isTaskForRole(t, role)
   );
@@ -375,7 +461,6 @@ function renderToday() {
     otherList.innerHTML = otherTasks.map((t) => renderTodayTaskCard(t, true)).join("");
   }
 
-  // Klaret i dag
   const doneToday = state.tasks.filter((t) => t.lastDoneDate === today);
   const doneSection = document.getElementById("today-done-section");
   const doneCount = document.getElementById("today-done-count");
@@ -498,39 +583,162 @@ function renderWeek() {
 }
 
 function renderLists() {
-  // Indkøb & Noter
+  renderShoppingList();
+  renderRecipesList();
+  renderProductsList();
+  renderProjectsList();
+}
+
+function renderShoppingList() {
   const shopEl = document.getElementById("shopping-list");
   const clearShopBtn = document.getElementById("btn-clear-shopping");
+  const totalBar = document.getElementById("shopping-total-bar");
+  const totalAmountEl = document.getElementById("shopping-total-amount");
+
   const hasDoneShop = state.shopping.some((i) => i.done);
   clearShopBtn.classList.toggle("hidden", !hasDoneShop);
 
-  if (state.shopping.length === 0) {
-    shopEl.innerHTML = `<div class="empty-state">Listen er tom. Skriv ting I mangler her – så glemmer I det ikke i butikken.</div>`;
+  let remainingSum = 0;
+  let hasAnyPrice = false;
+
+  state.shopping.forEach((item) => {
+    const prod = findProductByName(item.text);
+    const unitPrice = prod ? Number(prod.price) : parsePrice(item.price);
+    if (unitPrice !== null) {
+      hasAnyPrice = true;
+      if (!item.done) remainingSum += unitPrice * (Number(item.qty) || 1);
+    }
+  });
+
+  if (hasAnyPrice && state.shopping.length > 0) {
+    totalBar.classList.remove("hidden");
+    totalAmountEl.textContent = `ca. ${formatKr(remainingSum)}`;
   } else {
-    shopEl.innerHTML = state.shopping
-      .map((item) => {
-        const addedCls = item.addedBy ? getOwnerTagClass(item.addedBy) : "";
-        return `
-          <div class="check-item ${item.done ? "done" : ""}">
-            <button class="check-box" data-list-action="toggle-shop" data-id="${item.id}">
-              ${item.done ? "✓" : ""}
-            </button>
-            <div class="check-body">
-              <div class="check-title">${escapeHtml(item.text)}</div>
-              ${
-                item.addedBy
-                  ? `<div class="task-meta"><span class="tag ${addedCls}">${escapeHtml(getRoleName(item.addedBy))}</span></div>`
-                  : ""
-              }
-            </div>
-            <button class="icon-delete" title="Slet" data-list-action="del-shop" data-id="${item.id}">✕</button>
-          </div>
-        `;
-      })
-      .join("");
+    totalBar.classList.add("hidden");
   }
 
-  // Projekter (Engangsopgaver)
+  if (state.shopping.length === 0) {
+    shopEl.innerHTML = `<div class="empty-state">Listen er tom. Skriv ting I mangler her – eller send en ret over fra Mad-fanen.</div>`;
+    return;
+  }
+
+  shopEl.innerHTML = state.shopping
+    .map((item) => {
+      const addedCls = item.addedBy ? getOwnerTagClass(item.addedBy) : "";
+      const qty = Number(item.qty) || 1;
+      const prod = findProductByName(item.text);
+      const unitPrice = prod ? Number(prod.price) : parsePrice(item.price);
+      const linePrice = unitPrice !== null ? formatKr(unitPrice * qty) : "";
+      const titleText = qty > 1 ? `${qty}x ${item.text}` : item.text;
+
+      return `
+        <div class="check-item ${item.done ? "done" : ""}">
+          <button class="check-box" data-list-action="toggle-shop" data-id="${item.id}">
+            ${item.done ? "✓" : ""}
+          </button>
+          <div class="check-body">
+            <div class="check-title">${escapeHtml(titleText)}</div>
+            <div class="task-meta">
+              ${item.addedBy ? `<span class="tag ${addedCls}">${escapeHtml(getRoleName(item.addedBy))}</span>` : ""}
+              ${item.fromRecipe ? `<span class="tag">${escapeHtml(item.fromRecipe)}</span>` : ""}
+            </div>
+          </div>
+          ${linePrice ? `<span class="price-pill">${linePrice}</span>` : ""}
+          <button class="icon-delete" title="Slet" data-list-action="del-shop" data-id="${item.id}">✕</button>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+function renderRecipesList() {
+  const container = document.getElementById("recipes-list");
+  const filtered = state.recipes.filter((r) => {
+    if (state.recipeFilter === "all") return true;
+    const { total, knownCount } = getRecipeTotal(r.ingredients || []);
+    return getPriceTier(total, knownCount).key === state.recipeFilter;
+  });
+
+  if (state.recipes.length === 0) {
+    container.innerHTML = `<div class="empty-state">Ingen retter endnu. Tryk på "+ Ny ret" for at gemme jeres livretter og se prisklasser!</div>`;
+    return;
+  }
+
+  if (filtered.length === 0) {
+    container.innerHTML = `<div class="empty-state">Ingen retter i denne prisklasse endnu.</div>`;
+    return;
+  }
+
+  container.innerHTML = filtered
+    .map((r) => {
+      const ings = r.ingredients || [];
+      const { total, knownCount } = getRecipeTotal(ings);
+      const tier = getPriceTier(total, knownCount);
+      const ingPreview = ings.length
+        ? ings.map((i) => (i.qty > 1 ? `${i.qty}x ${i.name}` : i.name)).join(", ")
+        : "Ingen ingredienser endnu";
+
+      return `
+        <div class="task-card">
+          <div class="task-top">
+            <div>
+              <p class="task-name">${escapeHtml(r.name)}</p>
+              <div class="task-meta">
+                <span class="tag ${tier.cls}">${tier.label}${knownCount > 0 ? ` · ca. ${formatKr(total)}` : ""}</span>
+                ${r.tag ? `<span class="tag">${escapeHtml(r.tag)}</span>` : ""}
+                <span class="tag">${ings.length} varer</span>
+              </div>
+              <div class="task-last-done">${escapeHtml(ingPreview)}</div>
+              ${r.note ? `<div class="task-last-done">Note: ${escapeHtml(r.note)}</div>` : ""}
+            </div>
+          </div>
+          <div class="task-actions">
+            <button class="btn btn-primary btn-sm" style="flex:1" data-list-action="shop-recipe" data-id="${r.id}">
+              Til indkøb
+            </button>
+            <button class="btn btn-ghost btn-sm" data-list-action="edit-recipe" data-id="${r.id}">
+              Rediger
+            </button>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+function renderProductsList() {
+  const container = document.getElementById("products-list");
+  const q = normalizeName(state.productSearch);
+  const filtered = q
+    ? state.products.filter((p) => normalizeName(p.name).includes(q))
+    : state.products;
+
+  if (state.products.length === 0) {
+    container.innerHTML = `<div class="empty-state">Varedatabasen er tom. Tilføj jeres faste varer og ca.-priser ovenfor – så regner appen priserne ud automatisk.</div>`;
+    return;
+  }
+
+  if (filtered.length === 0) {
+    container.innerHTML = `<div class="empty-state">Ingen varer matcher "${escapeHtml(state.productSearch)}".</div>`;
+    return;
+  }
+
+  container.innerHTML = filtered
+    .map(
+      (p) => `
+      <div class="check-item">
+        <div class="check-body">
+          <div class="check-title">${escapeHtml(p.name)}</div>
+        </div>
+        <span class="badge">${formatKr(p.price)}</span>
+        <button class="btn btn-ghost btn-sm" data-list-action="edit-product" data-id="${p.id}">Ret</button>
+      </div>
+    `
+    )
+    .join("");
+}
+
+function renderProjectsList() {
   const projEl = document.getElementById("projects-list");
   const clearProjBtn = document.getElementById("btn-clear-projects");
   const hasDoneProj = state.projects.some((i) => i.done);
@@ -538,27 +746,28 @@ function renderLists() {
 
   if (state.projects.length === 0) {
     projEl.innerHTML = `<div class="empty-state">Ingen projekter endnu. Tilføj ting der skal ordnes på et tidspunkt (f.eks. skuret).</div>`;
-  } else {
-    projEl.innerHTML = state.projects
-      .map((item) => {
-        const owner = item.owner || "shared";
-        return `
-          <div class="check-item ${getOwnerAccentClass(owner)} ${item.done ? "done" : ""}">
-            <button class="check-box" data-list-action="toggle-proj" data-id="${item.id}">
-              ${item.done ? "✓" : ""}
-            </button>
-            <div class="check-body">
-              <div class="check-title">${escapeHtml(item.text)}</div>
-              <div class="task-meta">
-                <span class="tag ${getOwnerTagClass(owner)}">${escapeHtml(getSimpleOwnerLabel(owner))}</span>
-              </div>
-            </div>
-            <button class="icon-delete" title="Slet" data-list-action="del-proj" data-id="${item.id}">✕</button>
-          </div>
-        `;
-      })
-      .join("");
+    return;
   }
+
+  projEl.innerHTML = state.projects
+    .map((item) => {
+      const owner = item.owner || "shared";
+      return `
+        <div class="check-item ${getOwnerAccentClass(owner)} ${item.done ? "done" : ""}">
+          <button class="check-box" data-list-action="toggle-proj" data-id="${item.id}">
+            ${item.done ? "✓" : ""}
+          </button>
+          <div class="check-body">
+            <div class="check-title">${escapeHtml(item.text)}</div>
+            <div class="task-meta">
+              <span class="tag ${getOwnerTagClass(owner)}">${escapeHtml(getSimpleOwnerLabel(owner))}</span>
+            </div>
+          </div>
+          <button class="icon-delete" title="Slet" data-list-action="del-proj" data-id="${item.id}">✕</button>
+        </div>
+      `;
+    })
+    .join("");
 }
 
 function renderTasksTab() {
@@ -635,8 +844,9 @@ document.querySelectorAll(".subtab-btn").forEach((btn) => {
     const sub = btn.dataset.subtab;
     state.activeSubtab = sub;
     document.querySelectorAll(".subtab-btn").forEach((b) => b.classList.toggle("active", b === btn));
-    document.getElementById("subview-shopping").classList.toggle("hidden", sub !== "shopping");
-    document.getElementById("subview-projects").classList.toggle("hidden", sub !== "projects");
+    ["shopping", "meals", "products", "projects"].forEach((key) => {
+      document.getElementById(`subview-${key}`).classList.toggle("hidden", sub !== key);
+    });
   });
 });
 
@@ -663,7 +873,394 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-// --- FÆLLES LISTER: HANDLINGER ---
+// --- TOAST (MED ELLER UDEN FORTRYD) ---
+function showToast(text, undoData = null) {
+  const toast = document.getElementById("toast");
+  const undoBtn = document.getElementById("toast-undo");
+  document.getElementById("toast-text").textContent = text;
+  state.lastUndo = undoData;
+  undoBtn.classList.toggle("hidden", !undoData);
+  toast.classList.remove("hidden");
+
+  clearTimeout(state.undoTimer);
+  state.undoTimer = setTimeout(() => {
+    toast.classList.add("hidden");
+    state.lastUndo = null;
+  }, undoData ? 5500 : 3200);
+}
+
+document.getElementById("toast-undo").addEventListener("click", async () => {
+  if (!state.lastUndo) return;
+  const { taskId, snapshot } = state.lastUndo;
+  clearTimeout(state.undoTimer);
+  document.getElementById("toast").classList.add("hidden");
+  state.lastUndo = null;
+  await updateDoc(doc(db, "tasks", taskId), snapshot);
+});
+
+// --- VAREDATABASE: OPRET, HURTIG-IMPORT & REDIGER ---
+async function upsertProduct(name, price) {
+  const cleanName = name.trim();
+  const parsed = parsePrice(price);
+  if (!cleanName || parsed === null) return;
+
+  const existing = findProductByName(cleanName);
+  if (existing) {
+    await updateDoc(doc(db, "products", existing.id), {
+      price: parsed,
+      updatedAt: Date.now()
+    });
+  } else {
+    await addDoc(collection(db, "products"), {
+      name: cleanName,
+      price: parsed,
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    });
+  }
+}
+
+document.getElementById("product-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const nameInput = document.getElementById("product-name-input");
+  const priceInput = document.getElementById("product-price-input");
+  const name = nameInput.value.trim();
+  const price = parsePrice(priceInput.value);
+  if (!name || price === null) return;
+
+  nameInput.value = "";
+  priceInput.value = "";
+  await upsertProduct(name, price);
+  showToast(`"${name}" gemt (${formatKr(price)})`);
+});
+
+document.getElementById("btn-toggle-bulk").addEventListener("click", () => {
+  document.getElementById("bulk-product-box").classList.toggle("hidden");
+});
+
+document.getElementById("btn-bulk-import").addEventListener("click", async () => {
+  const textarea = document.getElementById("bulk-product-text");
+  const lines = textarea.value.split("\n").map((l) => l.trim()).filter(Boolean);
+  if (!lines.length) return;
+
+  const batch = writeBatch(db);
+  let count = 0;
+
+  lines.forEach((line) => {
+    const match = line.match(/^(.*?)\s+(\d+(?:[.,]\d{1,2})?)\s*(?:kr\.?)?$/i);
+    if (!match) return;
+    const name = match[1].replace(/[-–:]+$/, "").trim();
+    const price = parsePrice(match[2]);
+    if (!name || price === null) return;
+
+    const existing = findProductByName(name);
+    if (existing) {
+      batch.update(doc(db, "products", existing.id), { price, updatedAt: Date.now() });
+    } else {
+      const ref = doc(collection(db, "products"));
+      batch.set(ref, { name, price, createdAt: Date.now(), updatedAt: Date.now() });
+    }
+    count++;
+  });
+
+  if (count === 0) {
+    alert("Kunne ikke finde varer + priser. Skriv f.eks.:\nMælk 14\nPasta 12");
+    return;
+  }
+
+  await batch.commit();
+  textarea.value = "";
+  document.getElementById("bulk-product-box").classList.add("hidden");
+  showToast(`${count} ${count === 1 ? "vare" : "varer"} gemt i Varedatabasen!`);
+});
+
+document.getElementById("product-search").addEventListener("input", (e) => {
+  state.productSearch = e.target.value;
+  renderProductsList();
+});
+
+const modalProduct = document.getElementById("modal-product");
+
+function openProductModal(id) {
+  const prod = state.products.find((p) => p.id === id);
+  if (!prod) return;
+  document.getElementById("edit-product-id").value = prod.id;
+  document.getElementById("edit-product-name").value = prod.name;
+  document.getElementById("edit-product-price").value = prod.price;
+  modalProduct.classList.remove("hidden");
+}
+
+document.getElementById("btn-close-product-modal").addEventListener("click", () => {
+  modalProduct.classList.add("hidden");
+});
+
+document.getElementById("product-edit-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const id = document.getElementById("edit-product-id").value;
+  const name = document.getElementById("edit-product-name").value.trim();
+  const price = parsePrice(document.getElementById("edit-product-price").value);
+  if (!id || !name || price === null) return;
+  await updateDoc(doc(db, "products", id), { name, price, updatedAt: Date.now() });
+  modalProduct.classList.add("hidden");
+  showToast("Vare opdateret!");
+});
+
+document.getElementById("btn-delete-product").addEventListener("click", async () => {
+  const id = document.getElementById("edit-product-id").value;
+  if (!id || !confirm("Slet denne vare fra Varedatabasen?")) return;
+  await deleteDoc(doc(db, "products", id));
+  modalProduct.classList.add("hidden");
+});
+
+// --- MAD-IDÉBANK: FILTER, OPRET/REDIGER RET & SEND TIL INDKØB ---
+document.getElementById("recipe-filters").addEventListener("click", (e) => {
+  const btn = e.target.closest(".filter-btn");
+  if (!btn) return;
+  state.recipeFilter = btn.dataset.tier;
+  document.querySelectorAll("#recipe-filters .filter-btn").forEach((b) => {
+    b.classList.toggle("active", b === btn);
+  });
+  renderRecipesList();
+});
+
+const modalRecipe = document.getElementById("modal-recipe");
+const btnDeleteRecipe = document.getElementById("btn-delete-recipe");
+const ingNameInput = document.getElementById("ing-name");
+const ingQtyInput = document.getElementById("ing-qty");
+const ingPriceInput = document.getElementById("ing-price");
+
+ingNameInput.addEventListener("input", () => {
+  const prod = findProductByName(ingNameInput.value);
+  if (prod) {
+    ingPriceInput.value = prod.price;
+  }
+});
+
+function renderDraftIngredients() {
+  const listEl = document.getElementById("recipe-ing-list");
+  const totalEl = document.getElementById("recipe-draft-total");
+
+  if (state.draftIngredients.length === 0) {
+    listEl.innerHTML = `<div class="small muted">Ingen ingredienser tilføjet endnu.</div>`;
+    totalEl.textContent = "0 kr.";
+    return;
+  }
+
+  listEl.innerHTML = state.draftIngredients
+    .map((ing, idx) => {
+      const linePrice = getIngredientPrice(ing);
+      const label = ing.qty > 1 ? `${ing.qty}x ${ing.name}` : ing.name;
+      return `
+        <div class="ing-row">
+          <span>${escapeHtml(label)}</span>
+          <div class="row-between">
+            <span class="price-pill">${linePrice !== null ? formatKr(linePrice) : "–"}</span>
+            <button type="button" class="icon-delete" data-remove-ing="${idx}">✕</button>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  const { total, knownCount } = getRecipeTotal(state.draftIngredients);
+  const tier = getPriceTier(total, knownCount);
+  totalEl.textContent = knownCount > 0 ? `ca. ${formatKr(total)} (${tier.label})` : "Ingen pris";
+}
+
+function openRecipeModal(id = null) {
+  const recipe = id ? state.recipes.find((r) => r.id === id) : null;
+  document.getElementById("modal-recipe-title").textContent = recipe ? "Rediger ret" : "Ny ret";
+  document.getElementById("recipe-id").value = recipe ? recipe.id : "";
+  document.getElementById("recipe-name").value = recipe ? recipe.name : "";
+  document.getElementById("recipe-tag").value = recipe ? recipe.tag || "" : "";
+  document.getElementById("recipe-note").value = recipe ? recipe.note || "" : "";
+
+  state.draftIngredients = recipe
+    ? (recipe.ingredients || []).map((i) => ({
+        name: i.name,
+        qty: Number(i.qty) || 1,
+        price: parsePrice(i.price)
+      }))
+    : [];
+
+  ingNameInput.value = "";
+  ingQtyInput.value = "1";
+  ingPriceInput.value = "";
+  btnDeleteRecipe.classList.toggle("hidden", !recipe);
+  renderDraftIngredients();
+  modalRecipe.classList.remove("hidden");
+}
+
+document.getElementById("btn-new-recipe").addEventListener("click", () => openRecipeModal(null));
+document.getElementById("btn-close-recipe-modal").addEventListener("click", () => {
+  modalRecipe.classList.add("hidden");
+});
+
+document.getElementById("btn-add-ing").addEventListener("click", () => {
+  const name = ingNameInput.value.trim();
+  if (!name) return;
+  const qty = Math.max(1, Number(ingQtyInput.value) || 1);
+  const price = parsePrice(ingPriceInput.value);
+
+  state.draftIngredients.push({ name, qty, price });
+  ingNameInput.value = "";
+  ingQtyInput.value = "1";
+  ingPriceInput.value = "";
+  ingNameInput.focus();
+  renderDraftIngredients();
+});
+
+document.getElementById("recipe-ing-list").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-remove-ing]");
+  if (!btn) return;
+  const idx = Number(btn.dataset.removeIng);
+  state.draftIngredients.splice(idx, 1);
+  renderDraftIngredients();
+});
+
+document.getElementById("recipe-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const id = document.getElementById("recipe-id").value;
+  const name = document.getElementById("recipe-name").value.trim();
+  const tag = document.getElementById("recipe-tag").value.trim();
+  const note = document.getElementById("recipe-note").value.trim();
+  if (!name) return;
+
+  // Hvis brugeren glemte at trykke + på sidste ingrediens, tager vi den med
+  const pendingIng = ingNameInput.value.trim();
+  if (pendingIng) {
+    state.draftIngredients.push({
+      name: pendingIng,
+      qty: Math.max(1, Number(ingQtyInput.value) || 1),
+      price: parsePrice(ingPriceInput.value)
+    });
+  }
+
+  // Gem/opdatér varer med pris i Varedatabasen automatisk
+  const batch = writeBatch(db);
+  let hasProductChanges = false;
+  const seen = new Set();
+
+  state.draftIngredients.forEach((ing) => {
+    const key = normalizeName(ing.name);
+    if (!key || seen.has(key) || ing.price === null) return;
+    seen.add(key);
+    const existing = findProductByName(ing.name);
+    if (existing) {
+      if (Number(existing.price) !== ing.price) {
+        batch.update(doc(db, "products", existing.id), { price: ing.price, updatedAt: Date.now() });
+        hasProductChanges = true;
+      }
+    } else {
+      const ref = doc(collection(db, "products"));
+      batch.set(ref, { name: ing.name.trim(), price: ing.price, createdAt: Date.now(), updatedAt: Date.now() });
+      hasProductChanges = true;
+    }
+  });
+
+  if (hasProductChanges) await batch.commit();
+
+  const payload = {
+    name,
+    tag,
+    note,
+    ingredients: state.draftIngredients.map((i) => ({
+      name: i.name.trim(),
+      qty: Number(i.qty) || 1,
+      price: i.price
+    }))
+  };
+
+  if (id) {
+    await updateDoc(doc(db, "recipes", id), payload);
+  } else {
+    await addDoc(collection(db, "recipes"), { ...payload, createdAt: Date.now() });
+  }
+
+  modalRecipe.classList.add("hidden");
+  showToast(`Retten "${name}" gemt!`);
+});
+
+btnDeleteRecipe.addEventListener("click", async () => {
+  const id = document.getElementById("recipe-id").value;
+  if (!id || !confirm("Er du sikker på, at du vil slette denne ret?")) return;
+  await deleteDoc(doc(db, "recipes", id));
+  modalRecipe.classList.add("hidden");
+});
+
+// Send ret til indkøbsliste (med afkrydsning)
+const modalRecipeShop = document.getElementById("modal-recipe-shop");
+
+function openRecipeShopModal(recipeId) {
+  const recipe = state.recipes.find((r) => r.id === recipeId);
+  if (!recipe) return;
+  state.shopRecipeId = recipeId;
+
+  document.getElementById("recipe-shop-title").textContent = `Indkøb til ${recipe.name}`;
+  const listEl = document.getElementById("recipe-shop-list");
+  const ings = recipe.ingredients || [];
+
+  if (ings.length === 0) {
+    listEl.innerHTML = `<div class="empty-state">Denne ret har ingen ingredienser endnu. Tryk Rediger for at tilføje dem.</div>`;
+  } else {
+    listEl.innerHTML = ings
+      .map((ing, idx) => {
+        const linePrice = getIngredientPrice(ing);
+        const label = ing.qty > 1 ? `${ing.qty}x ${ing.name}` : ing.name;
+        return `
+          <label class="check-item" style="cursor:pointer; margin:0;">
+            <input type="checkbox" class="recipe-shop-cb" data-idx="${idx}" checked style="width:20px; height:20px; flex:0 0 20px;">
+            <div class="check-body">
+              <div class="check-title">${escapeHtml(label)}</div>
+            </div>
+            ${linePrice !== null ? `<span class="price-pill">${formatKr(linePrice)}</span>` : ""}
+          </label>
+        `;
+      })
+      .join("");
+  }
+
+  modalRecipeShop.classList.remove("hidden");
+}
+
+document.getElementById("btn-close-recipe-shop").addEventListener("click", () => {
+  modalRecipeShop.classList.add("hidden");
+  state.shopRecipeId = null;
+});
+
+document.getElementById("btn-confirm-recipe-shop").addEventListener("click", async () => {
+  const recipe = state.recipes.find((r) => r.id === state.shopRecipeId);
+  if (!recipe) return;
+
+  const checked = Array.from(document.querySelectorAll(".recipe-shop-cb:checked"));
+  if (!checked.length) {
+    modalRecipeShop.classList.add("hidden");
+    return;
+  }
+
+  const batch = writeBatch(db);
+  checked.forEach((cb) => {
+    const ing = recipe.ingredients[Number(cb.dataset.idx)];
+    if (!ing) return;
+    const ref = doc(collection(db, "shopping"));
+    batch.set(ref, {
+      text: ing.name,
+      qty: Number(ing.qty) || 1,
+      price: ing.price ?? null,
+      fromRecipe: recipe.name,
+      done: false,
+      addedBy: state.deviceRole,
+      createdAt: Date.now()
+    });
+  });
+
+  await batch.commit();
+  modalRecipeShop.classList.add("hidden");
+  state.shopRecipeId = null;
+  showToast(`${checked.length} varer lagt på indkøbslisten!`);
+});
+
+// --- FÆLLES LISTER: INDKØB, PROJEKTER & KNAPPER ---
 document.getElementById("shopping-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const input = document.getElementById("shopping-input");
@@ -672,6 +1269,7 @@ document.getElementById("shopping-form").addEventListener("submit", async (e) =>
   input.value = "";
   await addDoc(collection(db, "shopping"), {
     text,
+    qty: 1,
     done: false,
     addedBy: state.deviceRole,
     createdAt: Date.now()
@@ -708,6 +1306,12 @@ document.getElementById("view-lists").addEventListener("click", async (e) => {
     if (item) await updateDoc(doc(db, "projects", id), { done: !item.done });
   } else if (listAction === "del-proj") {
     await deleteDoc(doc(db, "projects", id));
+  } else if (listAction === "edit-product") {
+    openProductModal(id);
+  } else if (listAction === "edit-recipe") {
+    openRecipeModal(id);
+  } else if (listAction === "shop-recipe") {
+    openRecipeShopModal(id);
   }
 });
 
@@ -766,30 +1370,8 @@ async function completeTask(taskId) {
   }
 
   await updateDoc(doc(db, "tasks", taskId), updates);
-  showUndoToast(`"${task.name}" udført!`, taskId, snapshot);
+  showToast(`"${task.name}" udført!`, { taskId, snapshot });
 }
-
-function showUndoToast(text, taskId, snapshot) {
-  const toast = document.getElementById("toast");
-  document.getElementById("toast-text").textContent = text;
-  state.lastUndo = { taskId, snapshot };
-  toast.classList.remove("hidden");
-
-  clearTimeout(state.undoTimer);
-  state.undoTimer = setTimeout(() => {
-    toast.classList.add("hidden");
-    state.lastUndo = null;
-  }, 5500);
-}
-
-document.getElementById("toast-undo").addEventListener("click", async () => {
-  if (!state.lastUndo) return;
-  const { taskId, snapshot } = state.lastUndo;
-  clearTimeout(state.undoTimer);
-  document.getElementById("toast").classList.add("hidden");
-  state.lastUndo = null;
-  await updateDoc(doc(db, "tasks", taskId), snapshot);
-});
 
 // --- SMART UDSKYDELSE (7-DAGES SCAN + GENTAGELSES-ADVARSEL) ---
 const modalPostpone = document.getElementById("modal-postpone");
@@ -850,7 +1432,6 @@ function updatePostponeAnalysis() {
   const projectedLoad = currentLoad + (Number(task.weight) || 1);
   const targetNote = state.days[targetDate]?.note || "";
 
-  // Gentagelses-advarsel
   const streakEl = document.getElementById("postpone-streak-warning");
   const count = Number(task.postponeCount) || 0;
   if (count >= 1) {
@@ -1078,5 +1659,5 @@ document.getElementById("btn-save-settings").addEventListener("click", async () 
     limitBusy: Math.max(0, Number(document.getElementById("setting-limit-busy").value) || 2)
   };
   await setDoc(doc(db, "meta", "settings"), newSettings, { merge: true });
-  alert("Indstillinger gemt!");
+  showToast("Indstillinger gemt!");
 });
