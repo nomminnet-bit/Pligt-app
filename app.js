@@ -22,8 +22,8 @@ const state = {
   shopping: [],
   projects: [],
   settings: {
-    nameMe: "Mig",
-    namePartner: "Kæresten",
+    nameMe: "Noah",
+    namePartner: "Sofie",
     limitNormal: 5,
     limitBusy: 2
   },
@@ -73,6 +73,14 @@ function daysBetween(fromStr, toStr) {
   return Math.round(ms / (1000 * 60 * 60 * 24));
 }
 
+function formatRelativeDone(dateStr) {
+  if (!dateStr) return "";
+  const diff = daysBetween(dateStr, todayStr());
+  if (diff === 0) return "i dag";
+  if (diff === 1) return "i går";
+  return `for ${diff} dage siden`;
+}
+
 function escapeHtml(str = "") {
   return String(str)
     .replace(/&/g, "&amp;")
@@ -103,7 +111,7 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch(() => {});
 }
 
-// --- LOGIK FOR OPGAVER & BELASTNING ---
+// --- FARVER & EJERSKAB ---
 function getRoleName(role) {
   return role === "me" ? state.settings.nameMe : state.settings.namePartner;
 }
@@ -119,13 +127,34 @@ function isTaskForRole(task, role) {
   return false;
 }
 
+function getOwnerColorKey(owner, nextTurn = null) {
+  if (owner === "me") return "me";
+  if (owner === "partner") return "partner";
+  if (owner === "alternate" && nextTurn) return nextTurn;
+  return "shared";
+}
+
+function getOwnerTagClass(owner, nextTurn = null) {
+  const key = getOwnerColorKey(owner, nextTurn);
+  if (key === "me") return "tag-me";
+  if (key === "partner") return "tag-partner";
+  return "tag-shared";
+}
+
+function getOwnerAccentClass(owner, nextTurn = null) {
+  const key = getOwnerColorKey(owner, nextTurn);
+  if (key === "me") return "owner-accent owner-me";
+  if (key === "partner") return "owner-accent owner-partner";
+  return "owner-accent owner-shared";
+}
+
 function getOwnerLabel(task) {
   if (task.owner === "me") return state.settings.nameMe;
   if (task.owner === "partner") return state.settings.namePartner;
   if (task.owner === "shared") return "Fælles";
   if (task.owner === "alternate") {
     const turn = task.nextTurn || "me";
-    return `Skifte-tur (${getRoleName(turn)}s tur)`;
+    return `Skifte-tur (${getRoleName(turn)})`;
   }
   return "";
 }
@@ -277,7 +306,11 @@ function renderHeader() {
   };
   document.getElementById("header-title").textContent = titles[state.activeTab];
   document.getElementById("today-date").textContent = formatDanishDate(todayStr(), true);
-  document.getElementById("header-profile-badge").textContent = getRoleName(state.deviceRole);
+
+  const pill = document.getElementById("header-profile-badge");
+  document.getElementById("header-profile-name").textContent = getRoleName(state.deviceRole);
+  pill.classList.toggle("role-me", state.deviceRole === "me");
+  pill.classList.toggle("role-partner", state.deviceRole === "partner");
 }
 
 function renderToday() {
@@ -320,6 +353,7 @@ function renderToday() {
     loadWarning.classList.add("hidden");
   }
 
+  // Mine opgaver i dag
   const listEl = document.getElementById("today-task-list");
   if (myTasks.length === 0) {
     listEl.innerHTML = `<div class="empty-state">Alt klaret for i dag! 🎉</div>`;
@@ -327,6 +361,7 @@ function renderToday() {
     listEl.innerHTML = myTasks.map((t) => renderTodayTaskCard(t, false)).join("");
   }
 
+  // Den andens opgaver i dag
   const otherTasks = state.tasks.filter(
     (t) => t.dueDate <= today && !isTaskForRole(t, role)
   );
@@ -339,6 +374,37 @@ function renderToday() {
     otherSection.classList.remove("hidden");
     otherList.innerHTML = otherTasks.map((t) => renderTodayTaskCard(t, true)).join("");
   }
+
+  // Klaret i dag
+  const doneToday = state.tasks.filter((t) => t.lastDoneDate === today);
+  const doneSection = document.getElementById("today-done-section");
+  const doneCount = document.getElementById("today-done-count");
+  const doneList = document.getElementById("today-done-list");
+
+  if (doneToday.length === 0) {
+    doneSection.classList.add("hidden");
+  } else {
+    doneSection.classList.remove("hidden");
+    doneCount.textContent = String(doneToday.length);
+    doneList.innerHTML = doneToday
+      .map((t) => {
+        const who = t.lastDoneBy || "me";
+        return `
+          <div class="done-item">
+            <span class="done-item-name">✓ ${escapeHtml(t.name)}</span>
+            <span class="tag ${getOwnerTagClass(who)}">${escapeHtml(getRoleName(who))}</span>
+          </div>
+        `;
+      })
+      .join("");
+  }
+}
+
+function renderLastDoneLine(task) {
+  if (!task.lastDoneDate) return "";
+  const rel = formatRelativeDone(task.lastDoneDate);
+  const who = task.lastDoneBy ? ` af ${escapeHtml(getRoleName(task.lastDoneBy))}` : "";
+  return `<div class="task-last-done">Sidst gjort ${rel}${who}</div>`;
 }
 
 function renderTodayTaskCard(task, isOther) {
@@ -348,18 +414,27 @@ function renderTodayTaskCard(task, isOther) {
     overdueDays > 0
       ? `<span class="tag overdue-tag">${overdueDays} ${overdueDays === 1 ? "dag" : "dage"} forsinket</span>`
       : "";
+  const postponeBadge =
+    (task.postponeCount || 0) >= 2
+      ? `<span class="tag overdue-tag">Udskudt ${task.postponeCount}x</span>`
+      : "";
+
+  const accentCls = getOwnerAccentClass(task.owner, task.nextTurn || "me");
+  const tagCls = getOwnerTagClass(task.owner, task.nextTurn || "me");
 
   return `
-    <div class="task-card ${overdueDays > 0 ? "overdue" : ""}">
+    <div class="task-card ${accentCls} ${overdueDays > 0 ? "overdue" : ""}">
       <div class="task-top">
         <div>
           <p class="task-name">${escapeHtml(task.name)}</p>
           <div class="task-meta">
-            <span class="tag">${escapeHtml(getOwnerLabel(task))}</span>
+            <span class="tag ${tagCls}">${escapeHtml(getOwnerLabel(task))}</span>
             <span class="tag">${task.weight} pt</span>
             <span class="tag">Hver ${task.intervalDays}. dag</span>
             ${overdueBadge}
+            ${postponeBadge}
           </div>
+          ${renderLastDoneLine(task)}
         </div>
       </div>
       <div class="task-actions">
@@ -433,20 +508,25 @@ function renderLists() {
     shopEl.innerHTML = `<div class="empty-state">Listen er tom. Skriv ting I mangler her – så glemmer I det ikke i butikken.</div>`;
   } else {
     shopEl.innerHTML = state.shopping
-      .map(
-        (item) => `
-        <div class="check-item ${item.done ? "done" : ""}">
-          <button class="check-box" data-list-action="toggle-shop" data-id="${item.id}">
-            ${item.done ? "✓" : ""}
-          </button>
-          <div class="check-body">
-            <div class="check-title">${escapeHtml(item.text)}</div>
-            ${item.addedBy ? `<div class="small muted">Tilføjet af ${escapeHtml(getRoleName(item.addedBy))}</div>` : ""}
+      .map((item) => {
+        const addedCls = item.addedBy ? getOwnerTagClass(item.addedBy) : "";
+        return `
+          <div class="check-item ${item.done ? "done" : ""}">
+            <button class="check-box" data-list-action="toggle-shop" data-id="${item.id}">
+              ${item.done ? "✓" : ""}
+            </button>
+            <div class="check-body">
+              <div class="check-title">${escapeHtml(item.text)}</div>
+              ${
+                item.addedBy
+                  ? `<div class="task-meta"><span class="tag ${addedCls}">${escapeHtml(getRoleName(item.addedBy))}</span></div>`
+                  : ""
+              }
+            </div>
+            <button class="icon-delete" title="Slet" data-list-action="del-shop" data-id="${item.id}">✕</button>
           </div>
-          <button class="icon-delete" title="Slet" data-list-action="del-shop" data-id="${item.id}">✕</button>
-        </div>
-      `
-      )
+        `;
+      })
       .join("");
   }
 
@@ -460,22 +540,23 @@ function renderLists() {
     projEl.innerHTML = `<div class="empty-state">Ingen projekter endnu. Tilføj ting der skal ordnes på et tidspunkt (f.eks. skuret).</div>`;
   } else {
     projEl.innerHTML = state.projects
-      .map(
-        (item) => `
-        <div class="check-item ${item.done ? "done" : ""}">
-          <button class="check-box" data-list-action="toggle-proj" data-id="${item.id}">
-            ${item.done ? "✓" : ""}
-          </button>
-          <div class="check-body">
-            <div class="check-title">${escapeHtml(item.text)}</div>
-            <div class="task-meta">
-              <span class="tag">${escapeHtml(getSimpleOwnerLabel(item.owner))}</span>
+      .map((item) => {
+        const owner = item.owner || "shared";
+        return `
+          <div class="check-item ${getOwnerAccentClass(owner)} ${item.done ? "done" : ""}">
+            <button class="check-box" data-list-action="toggle-proj" data-id="${item.id}">
+              ${item.done ? "✓" : ""}
+            </button>
+            <div class="check-body">
+              <div class="check-title">${escapeHtml(item.text)}</div>
+              <div class="task-meta">
+                <span class="tag ${getOwnerTagClass(owner)}">${escapeHtml(getSimpleOwnerLabel(owner))}</span>
+              </div>
             </div>
+            <button class="icon-delete" title="Slet" data-list-action="del-proj" data-id="${item.id}">✕</button>
           </div>
-          <button class="icon-delete" title="Slet" data-list-action="del-proj" data-id="${item.id}">✕</button>
-        </div>
-      `
-      )
+        `;
+      })
       .join("");
   }
 }
@@ -492,24 +573,27 @@ function renderTasksTab() {
   }
 
   listEl.innerHTML = state.tasks
-    .map(
-      (t) => `
-      <div class="task-card">
-        <div class="task-top">
-          <div>
-            <p class="task-name">${escapeHtml(t.name)}</p>
-            <div class="task-meta">
-              <span class="tag">${escapeHtml(getOwnerLabel(t))}</span>
-              <span class="tag">Hver ${t.intervalDays}. dag</span>
-              <span class="tag">${t.weight} pt</span>
-              <span class="tag">Næste: ${escapeHtml(formatDanishDate(t.dueDate, false))}</span>
+    .map((t) => {
+      const accentCls = getOwnerAccentClass(t.owner, t.owner === "alternate" ? null : t.nextTurn);
+      const tagCls = getOwnerTagClass(t.owner, t.owner === "alternate" ? (t.nextTurn || "me") : null);
+      return `
+        <div class="task-card ${accentCls}">
+          <div class="task-top">
+            <div>
+              <p class="task-name">${escapeHtml(t.name)}</p>
+              <div class="task-meta">
+                <span class="tag ${tagCls}">${escapeHtml(getOwnerLabel(t))}</span>
+                <span class="tag">Hver ${t.intervalDays}. dag</span>
+                <span class="tag">${t.weight} pt</span>
+                <span class="tag">Næste: ${escapeHtml(formatDanishDate(t.dueDate, false))}</span>
+              </div>
+              ${renderLastDoneLine(t)}
             </div>
+            <button class="btn btn-ghost btn-sm" data-action="edit" data-id="${t.id}">Rediger</button>
           </div>
-          <button class="btn btn-ghost btn-sm" data-action="edit" data-id="${t.id}">Rediger</button>
         </div>
-      </div>
-    `
-    )
+      `;
+    })
     .join("");
 }
 
@@ -560,6 +644,23 @@ document.getElementById("header-profile-badge").addEventListener("click", () => 
   state.deviceRole = getOtherRole(state.deviceRole);
   localStorage.setItem("pligt_role", state.deviceRole);
   renderAll();
+});
+
+// --- LUK MODALER VED KLIK UDENFOR ELLER ESC ---
+document.querySelectorAll(".modal").forEach((modal) => {
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) {
+      modal.classList.add("hidden");
+      if (modal.id === "modal-postpone") state.postponeTaskId = null;
+    }
+  });
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    document.querySelectorAll(".modal").forEach((m) => m.classList.add("hidden"));
+    state.postponeTaskId = null;
+  }
 });
 
 // --- FÆLLES LISTER: HANDLINGER ---
@@ -626,7 +727,7 @@ document.getElementById("btn-clear-projects").addEventListener("click", async ()
   await batch.commit();
 });
 
-// --- DAGENS STATUS (HURTIGSKIFT PÅ FORSIDEN) ---
+// --- DAGENS STATUS ---
 document.getElementById("today-status-pills").addEventListener("click", async (e) => {
   const btn = e.target.closest(".pill-btn");
   if (!btn) return;
@@ -647,7 +748,8 @@ async function completeTask(taskId) {
     dueDate: task.dueDate,
     lastDoneDate: task.lastDoneDate || null,
     lastDoneBy: task.lastDoneBy || null,
-    nextTurn: task.nextTurn || "me"
+    nextTurn: task.nextTurn || "me",
+    postponeCount: task.postponeCount || 0
   };
 
   const today = todayStr();
@@ -655,7 +757,8 @@ async function completeTask(taskId) {
   const updates = {
     dueDate: nextDue,
     lastDoneDate: today,
-    lastDoneBy: state.deviceRole
+    lastDoneBy: state.deviceRole,
+    postponeCount: 0
   };
 
   if (task.owner === "alternate") {
@@ -688,9 +791,25 @@ document.getElementById("toast-undo").addEventListener("click", async () => {
   await updateDoc(doc(db, "tasks", taskId), snapshot);
 });
 
-// --- SMART UDSKYDELSE ---
+// --- SMART UDSKYDELSE (7-DAGES SCAN + GENTAGELSES-ADVARSEL) ---
 const modalPostpone = document.getElementById("modal-postpone");
 const postponeDateInput = document.getElementById("postpone-target-date");
+
+function findBestPostponeDate(task, role) {
+  const today = todayStr();
+  const weight = Number(task.weight) || 1;
+  for (let i = 1; i <= 7; i++) {
+    const candidate = addDays(today, i);
+    const status = getDayStatus(candidate, role);
+    if (status === "away") continue;
+    const limit = getDayLimit(candidate, role);
+    const load = getDayLoad(candidate, role, task.id);
+    if (load + weight <= limit) {
+      return { date: candidate, foundFree: true };
+    }
+  }
+  return { date: addDays(today, 1), foundFree: false };
+}
 
 function openPostponeModal(taskId) {
   const task = state.tasks.find((t) => t.id === taskId);
@@ -698,8 +817,18 @@ function openPostponeModal(taskId) {
   state.postponeTaskId = taskId;
 
   const tomorrow = addDays(todayStr(), 1);
+  const suggestion = findBestPostponeDate(task, state.deviceRole);
   postponeDateInput.min = tomorrow;
-  postponeDateInput.value = tomorrow;
+  postponeDateInput.value = suggestion.date;
+
+  const suggEl = document.getElementById("postpone-suggestion");
+  if (suggestion.foundFree) {
+    suggEl.textContent = `Smart forslag: ${formatDanishDate(suggestion.date, true)} er første dag med plads i kalenderen.`;
+    suggEl.classList.remove("hidden");
+  } else {
+    suggEl.textContent = "Ingen ledige dage inden for de næste 7 dage – alle dage er fyldt op eller markeret 'Ikke hjemme'.";
+    suggEl.classList.remove("hidden");
+  }
 
   updatePostponeAnalysis();
   modalPostpone.classList.remove("hidden");
@@ -720,6 +849,16 @@ function updatePostponeAnalysis() {
   const currentLoad = targetTasks.reduce((s, t) => s + (Number(t.weight) || 1), 0);
   const projectedLoad = currentLoad + (Number(task.weight) || 1);
   const targetNote = state.days[targetDate]?.note || "";
+
+  // Gentagelses-advarsel
+  const streakEl = document.getElementById("postpone-streak-warning");
+  const count = Number(task.postponeCount) || 0;
+  if (count >= 1) {
+    streakEl.textContent = `Heads up: Du har allerede udskudt "${task.name}" ${count} ${count === 1 ? "gang" : "gange"} i træk.`;
+    streakEl.classList.remove("hidden");
+  } else {
+    streakEl.classList.add("hidden");
+  }
 
   const titleEl = document.getElementById("postpone-title");
   const msgEl = document.getElementById("postpone-message");
@@ -777,7 +916,12 @@ document.getElementById("btn-postpone-confirm").addEventListener("click", async 
   if (!state.postponeTaskId) return;
   const targetDate = postponeDateInput.value;
   if (!targetDate) return;
-  await updateDoc(doc(db, "tasks", state.postponeTaskId), { dueDate: targetDate });
+  const task = state.tasks.find((t) => t.id === state.postponeTaskId);
+  const nextCount = (Number(task?.postponeCount) || 0) + 1;
+  await updateDoc(doc(db, "tasks", state.postponeTaskId), {
+    dueDate: targetDate,
+    postponeCount: nextCount
+  });
   modalPostpone.classList.add("hidden");
   state.postponeTaskId = null;
 });
@@ -834,6 +978,7 @@ taskForm.addEventListener("submit", async (e) => {
       nextTurn: "me",
       lastDoneDate: null,
       lastDoneBy: null,
+      postponeCount: 0,
       createdAt: Date.now()
     });
   }
@@ -867,6 +1012,7 @@ document.getElementById("btn-seed-tasks").addEventListener("click", async () => 
       nextTurn: "me",
       lastDoneDate: null,
       lastDoneBy: null,
+      postponeCount: 0,
       createdAt: Date.now()
     });
   });
@@ -926,8 +1072,8 @@ document.getElementById("setting-theme").addEventListener("change", (e) => {
 
 document.getElementById("btn-save-settings").addEventListener("click", async () => {
   const newSettings = {
-    nameMe: document.getElementById("setting-name-me").value.trim() || "Mig",
-    namePartner: document.getElementById("setting-name-partner").value.trim() || "Kæresten",
+    nameMe: document.getElementById("setting-name-me").value.trim() || "Noah",
+    namePartner: document.getElementById("setting-name-partner").value.trim() || "Sofie",
     limitNormal: Math.max(1, Number(document.getElementById("setting-limit-normal").value) || 5),
     limitBusy: Math.max(0, Number(document.getElementById("setting-limit-busy").value) || 2)
   };
