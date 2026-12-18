@@ -821,3 +821,34 @@ input, select {
   border: 1px dashed var(--card-border);
   border-radius: var(--radius);
 }
+/* KATTE-TJEK */
+.cat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.cat-btn {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 10px 8px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  text-align: left;
+  transition: transform 0.1s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.cat-btn:active { transform: scale(0.97); }
+.cat-btn-title { font-size: 0.88rem; font-weight: 700; }
+.cat-btn-meta { font-size: 0.74rem; color: var(--muted); }
+
+.cat-btn.done-me { border-color: var(--me-color); background: var(--me-bg); }
+.cat-btn.done-me .cat-btn-title { color: var(--me-color); }
+
+.cat-btn.done-partner { border-color: var(--partner-color); background: var(--partner-bg); }
+.cat-btn.done-partner .cat-btn-title { color: var(--partner-color); }
