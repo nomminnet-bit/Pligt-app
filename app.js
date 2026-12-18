@@ -385,6 +385,7 @@ function renderAll() {
   applyAccent();
   renderHeader();
   renderToday();
+  renderCatCheck();
   renderWeek();
   renderProductDatalist();
   renderLists();
@@ -1714,4 +1715,54 @@ document.getElementById("btn-save-settings").addEventListener("click", async () 
   };
   await setDoc(doc(db, "meta", "settings"), newSettings, { merge: true });
   showToast("Indstillinger gemt!");
+});
+// --- KATTE-TJEK (V4) ---
+const CAT_ITEMS = [
+  { key: "water", label: "💧 Vand" },
+  { key: "food", label: "🍗 Mad" },
+  { key: "litter", label: "🧹 Kattebakke" },
+  { key: "brush", label: "🪮 Rede pels" }
+];
+
+function renderCatCheck() {
+  const grid = document.getElementById("cat-check-grid");
+  const countEl = document.getElementById("cat-check-count");
+  if (!grid || !countEl) return;
+
+  const catData = state.days[todayStr()]?.cat || {};
+  let doneCount = 0;
+
+  grid.innerHTML = CAT_ITEMS.map((item) => {
+    const entry = catData[item.key];
+    if (entry) doneCount++;
+    const cls = entry ? (entry.by === "partner" ? "done-partner" : "done-me") : "";
+    const meta = entry
+      ? `✓ ${escapeHtml(entry.time)} · ${escapeHtml(getRoleName(entry.by))}`
+      : "Mangler";
+    return `
+      <button type="button" class="cat-btn ${cls}" data-cat-key="${item.key}">
+        <span class="cat-btn-title">${item.label}</span>
+        <span class="cat-btn-meta">${meta}</span>
+      </button>
+    `;
+  }).join("");
+
+  countEl.textContent = `${doneCount} / ${CAT_ITEMS.length}`;
+  countEl.className = `badge ${doneCount === CAT_ITEMS.length ? "ok" : ""}`;
+}
+
+document.getElementById("cat-check-grid").addEventListener("click", async (e) => {
+  const btn = e.target.closest(".cat-btn");
+  if (!btn) return;
+  const key = btn.dataset.catKey;
+  const today = todayStr();
+  const existing = state.days[today]?.cat?.[key];
+  const now = new Date();
+  const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+
+  await setDoc(
+    doc(db, "days", today),
+    { cat: { [key]: existing ? null : { by: state.deviceRole, time } } },
+    { merge: true }
+  );
 });
