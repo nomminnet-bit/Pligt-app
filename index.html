@@ -77,10 +77,57 @@
         <div id="week-list" class="week-list"></div>
       </section>
 
-      <!-- FANE 3: OPGAVER -->
+      <!-- FANE 3: FÆLLES LISTER (INDKØB & PROJEKTER) -->
+      <section id="view-lists" class="view hidden">
+        <div class="subtabs mb-12">
+          <button type="button" class="subtab-btn active" data-subtab="shopping">Indkøb & Noter</button>
+          <button type="button" class="subtab-btn" data-subtab="projects">Projekter</button>
+        </div>
+
+        <!-- UNDERFANE A: INDKØB & NOTER -->
+        <div id="subview-shopping">
+          <form id="shopping-form" class="inline-form mb-12">
+            <input type="text" id="shopping-input" placeholder="F.eks. Opvaskesæbe, køkkenrulle..." required>
+            <button type="submit" class="btn btn-primary btn-sm">Tilføj</button>
+          </form>
+
+          <div id="shopping-list" class="check-list"></div>
+
+          <button id="btn-clear-shopping" class="btn btn-ghost btn-full mt-8 hidden">
+            Ryd afkrydsede
+          </button>
+        </div>
+
+        <!-- UNDERFANE B: PROJEKTER / ENGANGSOPGAVER -->
+        <div id="subview-projects" class="hidden">
+          <p class="muted small mb-12">Ting der skal klares på et tidspunkt uden fast dag – f.eks. ordne skur, hænge hylde op osv.</p>
+          <form id="project-form" class="card">
+            <label class="field">
+              Hvad skal ordnes?
+              <input type="text" id="project-input" placeholder="F.eks. Ordne skur" required>
+            </label>
+            <div class="inline-form">
+              <select id="project-owner">
+                <option value="shared">Fælles</option>
+                <option value="me">Mig</option>
+                <option value="partner">Kæresten</option>
+              </select>
+              <button type="submit" class="btn btn-primary btn-sm">Tilføj</button>
+            </div>
+          </form>
+
+          <div id="projects-list" class="check-list"></div>
+
+          <button id="btn-clear-projects" class="btn btn-ghost btn-full mt-8 hidden">
+            Ryd færdige projekter
+          </button>
+        </div>
+      </section>
+
+      <!-- FANE 4: OPGAVER -->
       <section id="view-tasks" class="view hidden">
         <div class="row-between mb-12">
-          <h2 class="section-title no-margin">Alle opgaver</h2>
+          <h2 class="section-title no-margin">Faste pligter</h2>
           <button id="btn-new-task" class="btn btn-primary btn-sm">+ Ny opgave</button>
         </div>
 
@@ -93,7 +140,7 @@
         <div id="all-tasks-list" class="task-list"></div>
       </section>
 
-      <!-- FANE 4: INDSTILLINGER -->
+      <!-- FANE 5: INDSTILLINGER -->
       <section id="view-settings" class="view hidden">
         <div class="card">
           <h3>Denne telefon</h3>
@@ -146,7 +193,7 @@
       </section>
     </main>
 
-    <!-- BUNDMENU -->
+    <!-- BUNDMENU (5 FANER) -->
     <nav class="bottom-nav">
       <button class="nav-btn active" data-tab="today">
         <span class="nav-icon">✓</span>
@@ -156,13 +203,17 @@
         <span class="nav-icon">📅</span>
         <span>Ugeplan</span>
       </button>
+      <button class="nav-btn" data-tab="lists">
+        <span class="nav-icon">📝</span>
+        <span>Lister</span>
+      </button>
       <button class="nav-btn" data-tab="tasks">
         <span class="nav-icon">☰</span>
-        <span>Opgaver</span>
+        <span>Pligter</span>
       </button>
       <button class="nav-btn" data-tab="settings">
         <span class="nav-icon">⚙</span>
-        <span>Indstillinger</span>
+        <span>Indstil.</span>
       </button>
     </nav>
   </div>
