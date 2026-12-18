@@ -1,9 +1,9 @@
-import { auth, db } from "./firebase-config.js?v=3";
+import { auth, db } from "./firebase-config.js?v=4";
 import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
   signOut
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+} from "[https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js](https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js)";
 import {
   collection,
   doc,
@@ -13,7 +13,7 @@ import {
   setDoc,
   onSnapshot,
   writeBatch
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+} from "[https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js](https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js)";
 
 // --- STATE ---
 const state = {
@@ -41,10 +41,11 @@ const state = {
   postponeTaskId: null,
   lastUndo: null,
   undoTimer: null,
+  catCollapsed: null,
   unsubscribers: []
 };
 
-// --- HJÆLPERE (DATO, TEKST, PRIS) ---
+// --- HJÆLPERE (DATO, TEKST, PRIS, KATEGORIER) ---
 function formatDate(date) {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, "0");
@@ -144,6 +145,24 @@ function getPriceTier(total, knownCount) {
   if (total <= 60) return { key: "cheap", label: "Billig", cls: "tag-cheap" };
   if (total <= 110) return { key: "medium", label: "Mellem", cls: "tag-medium" };
   return { key: "luxury", label: "Luksus", cls: "tag-luxury" };
+}
+
+const SHOP_CATEGORIES = [
+  { key: "groent", label: "🥬 Frugt & grønt" },
+  { key: "koel", label: "🧀 Køl & mejeri" },
+  { key: "koed", label: "🥩 Kød & pålæg" },
+  { key: "toer", label: "🍝 Tørvarer & brød" },
+  { key: "frost", label: "❄️ Frost" },
+  { key: "husholdning", label: "🧻 Husholdning & kat" },
+  { key: "andet", label: "🛒 Andet" }
+];
+
+function getCategoryLabel(key) {
+  return SHOP_CATEGORIES.find((c) => c.key === key)?.label || "🛒 Andet";
+}
+
+function haptic(ms = 15) {
+  if (navigator.vibrate) navigator.vibrate(ms);
 }
 
 // --- TEMA, FARVER & PWA ---
@@ -436,6 +455,12 @@ function renderProductDatalist() {
 function renderToday() {
   const today = todayStr();
   const role = state.deviceRole;
+  const heroCard = document.querySelector("#view-today .hero-card");
+  if (heroCard) {
+    heroCard.classList.toggle("role-me", role === "me");
+    heroCard.classList.toggle("role-partner", role === "partner");
+  }
+
   const status = getDayStatus(today, role);
   const limit = getDayLimit(today, role);
   const myTasks = getTasksForDate(today, role);
@@ -658,33 +683,62 @@ function renderShoppingList() {
     return;
   }
 
-  shopEl.innerHTML = state.shopping
-    .map((item) => {
-      const addedCls = item.addedBy ? getOwnerTagClass(item.addedBy) : "";
-      const qty = Number(item.qty) || 1;
-      const prod = findProductByName(item.text);
-      const unitPrice = prod ? Number(prod.price) : parsePrice(item.price);
-      const linePrice = unitPrice !== null ? formatKr(unitPrice * qty) : "";
-      const titleText = qty > 1 ? `${qty}x ${item.text}` : item.text;
+  const renderShopRow = (item) => {
+    const addedCls = item.addedBy ? getOwnerTagClass(item.addedBy) : "";
+    const qty = Number(item.qty) || 1;
+    const prod = findProductByName(item.text);
+    const unitPrice = prod ? Number(prod.price) : parsePrice(item.price);
+    const linePrice = unitPrice !== null ? formatKr(unitPrice * qty) : "";
 
-      return `
-        <div class="check-item ${item.done ? "done" : ""}">
-          <button class="check-box" data-list-action="toggle-shop" data-id="${item.id}">
-            ${item.done ? "✓" : ""}
-          </button>
-          <div class="check-body">
-            <div class="check-title">${escapeHtml(titleText)}</div>
-            <div class="task-meta">
-              ${item.addedBy ? `<span class="tag ${addedCls}">${escapeHtml(getRoleName(item.addedBy))}</span>` : ""}
-              ${item.fromRecipe ? `<span class="tag">${escapeHtml(item.fromRecipe)}</span>` : ""}
-            </div>
+    return `
+      <div class="check-item ${item.done ? "done" : ""}">
+        <button class="check-box" data-list-action="toggle-shop" data-id="${item.id}">
+          ${item.done ? "✓" : ""}
+        </button>
+        <div class="check-body">
+          <div class="check-title">${escapeHtml(item.text)}</div>
+          <div class="task-meta">
+            ${item.addedBy ? `<span class="tag ${addedCls}">${escapeHtml(getRoleName(item.addedBy))}</span>` : ""}
+            ${item.fromRecipe ? `<span class="tag">${escapeHtml(item.fromRecipe)}</span>` : ""}
           </div>
-          ${linePrice ? `<span class="price-pill">${linePrice}</span>` : ""}
-          <button class="icon-delete" title="Slet" data-list-action="del-shop" data-id="${item.id}">✕</button>
         </div>
-      `;
-    })
-    .join("");
+        ${
+          !item.done
+            ? `<div class="qty-controls">
+                <button type="button" class="qty-btn" data-list-action="dec-shop" data-id="${item.id}">−</button>
+                <span class="qty-val">${qty}</span>
+                <button type="button" class="qty-btn" data-list-action="inc-shop" data-id="${item.id}">+</button>
+              </div>`
+            : qty > 1 ? `<span class="tag">${qty}x</span>` : ""
+        }
+        ${linePrice ? `<span class="price-pill">${linePrice}</span>` : ""}
+        <button class="icon-delete" title="Slet" data-list-action="del-shop" data-id="${item.id}">✕</button>
+      </div>
+    `;
+  };
+
+  const openItems = state.shopping.filter((i) => !i.done);
+  const doneItems = state.shopping.filter((i) => i.done);
+  let html = "";
+
+  SHOP_CATEGORIES.forEach((cat) => {
+    const group = openItems.filter((item) => {
+      const prod = findProductByName(item.text);
+      const itemCat = prod?.category || item.category || "andet";
+      return itemCat === cat.key;
+    });
+    if (group.length > 0) {
+      html += `<div class="shop-cat-title">${cat.label}</div>`;
+      html += group.map(renderShopRow).join("");
+    }
+  });
+
+  if (doneItems.length > 0) {
+    html += `<div class="shop-cat-title">✓ Lagt i kurven (${doneItems.length})</div>`;
+    html += doneItems.map(renderShopRow).join("");
+  }
+
+  shopEl.innerHTML = html;
 }
 
 function renderRecipesList() {
@@ -765,6 +819,9 @@ function renderProductsList() {
       <div class="check-item">
         <div class="check-body">
           <div class="check-title">${escapeHtml(p.name)}</div>
+          <div class="task-meta">
+            <span class="tag">${escapeHtml(getCategoryLabel(p.category || "andet"))}</span>
+          </div>
         </div>
         <span class="badge">${formatKr(p.price)}</span>
         <button class="btn btn-ghost btn-sm" data-list-action="edit-product" data-id="${p.id}">Ret</button>
@@ -945,18 +1002,23 @@ document.getElementById("toast-undo").addEventListener("click", async () => {
 });
 
 // --- VAREDATABASE ---
-async function upsertProduct(name, price) {
+async function upsertProduct(name, price, category = "andet") {
   const cleanName = name.trim();
   const parsed = parsePrice(price);
   if (!cleanName || parsed === null) return;
 
   const existing = findProductByName(cleanName);
   if (existing) {
-    await updateDoc(doc(db, "products", existing.id), { price: parsed, updatedAt: Date.now() });
+    await updateDoc(doc(db, "products", existing.id), {
+      price: parsed,
+      category: category || existing.category || "andet",
+      updatedAt: Date.now()
+    });
   } else {
     await addDoc(collection(db, "products"), {
       name: cleanName,
       price: parsed,
+      category: category || "andet",
       createdAt: Date.now(),
       updatedAt: Date.now()
     });
@@ -967,13 +1029,15 @@ document.getElementById("product-form").addEventListener("submit", async (e) => 
   e.preventDefault();
   const nameInput = document.getElementById("product-name-input");
   const priceInput = document.getElementById("product-price-input");
+  const catInput = document.getElementById("product-category-input");
   const name = nameInput.value.trim();
   const price = parsePrice(priceInput.value);
+  const category = catInput ? catInput.value : "andet";
   if (!name || price === null) return;
 
   nameInput.value = "";
   priceInput.value = "";
-  await upsertProduct(name, price);
+  await upsertProduct(name, price, category);
   showToast(`"${name}" gemt (${formatKr(price)})`);
 });
 
@@ -1001,7 +1065,7 @@ document.getElementById("btn-bulk-import").addEventListener("click", async () =>
       batch.update(doc(db, "products", existing.id), { price, updatedAt: Date.now() });
     } else {
       const ref = doc(collection(db, "products"));
-      batch.set(ref, { name, price, createdAt: Date.now(), updatedAt: Date.now() });
+      batch.set(ref, { name, price, category: "andet", createdAt: Date.now(), updatedAt: Date.now() });
     }
     count++;
   });
@@ -1030,6 +1094,7 @@ function openProductModal(id) {
   document.getElementById("edit-product-id").value = prod.id;
   document.getElementById("edit-product-name").value = prod.name;
   document.getElementById("edit-product-price").value = prod.price;
+  document.getElementById("edit-product-category").value = prod.category || "andet";
   modalProduct.classList.remove("hidden");
 }
 
@@ -1042,8 +1107,9 @@ document.getElementById("product-edit-form").addEventListener("submit", async (e
   const id = document.getElementById("edit-product-id").value;
   const name = document.getElementById("edit-product-name").value.trim();
   const price = parsePrice(document.getElementById("edit-product-price").value);
+  const category = document.getElementById("edit-product-category").value || "andet";
   if (!id || !name || price === null) return;
-  await updateDoc(doc(db, "products", id), { name, price, updatedAt: Date.now() });
+  await updateDoc(doc(db, "products", id), { name, price, category, updatedAt: Date.now() });
   modalProduct.classList.add("hidden");
   showToast("Vare opdateret!");
 });
@@ -1191,7 +1257,13 @@ document.getElementById("recipe-form").addEventListener("submit", async (e) => {
       }
     } else {
       const ref = doc(collection(db, "products"));
-      batch.set(ref, { name: ing.name.trim(), price: ing.price, createdAt: Date.now(), updatedAt: Date.now() });
+      batch.set(ref, {
+        name: ing.name.trim(),
+        price: ing.price,
+        category: "andet",
+        createdAt: Date.now(),
+        updatedAt: Date.now()
+      });
       hasProductChanges = true;
     }
   });
@@ -1265,6 +1337,28 @@ document.getElementById("btn-close-recipe-shop").addEventListener("click", () =>
   state.shopRecipeId = null;
 });
 
+async function addOrIncrementShopItem(text, qty = 1, extra = {}) {
+  const clean = text.trim();
+  if (!clean) return;
+  const existing = state.shopping.find(
+    (i) => !i.done && normalizeName(i.text) === normalizeName(clean)
+  );
+  if (existing) {
+    await updateDoc(doc(db, "shopping", existing.id), {
+      qty: (Number(existing.qty) || 1) + qty
+    });
+  } else {
+    await addDoc(collection(db, "shopping"), {
+      text: clean,
+      qty,
+      done: false,
+      addedBy: state.deviceRole,
+      createdAt: Date.now(),
+      ...extra
+    });
+  }
+}
+
 document.getElementById("btn-confirm-recipe-shop").addEventListener("click", async () => {
   const recipe = state.recipes.find((r) => r.id === state.shopRecipeId);
   if (!recipe) return;
@@ -1275,23 +1369,15 @@ document.getElementById("btn-confirm-recipe-shop").addEventListener("click", asy
     return;
   }
 
-  const batch = writeBatch(db);
-  checked.forEach((cb) => {
+  for (const cb of checked) {
     const ing = recipe.ingredients[Number(cb.dataset.idx)];
-    if (!ing) return;
-    const ref = doc(collection(db, "shopping"));
-    batch.set(ref, {
-      text: ing.name,
-      qty: Number(ing.qty) || 1,
+    if (!ing) continue;
+    await addOrIncrementShopItem(ing.name, Number(ing.qty) || 1, {
       price: ing.price ?? null,
-      fromRecipe: recipe.name,
-      done: false,
-      addedBy: state.deviceRole,
-      createdAt: Date.now()
+      fromRecipe: recipe.name
     });
-  });
+  }
 
-  await batch.commit();
   modalRecipeShop.classList.add("hidden");
   state.shopRecipeId = null;
   showToast(`${checked.length} varer lagt på indkøbslisten!`);
@@ -1304,13 +1390,7 @@ document.getElementById("shopping-form").addEventListener("submit", async (e) =>
   const text = input.value.trim();
   if (!text) return;
   input.value = "";
-  await addDoc(collection(db, "shopping"), {
-    text,
-    qty: 1,
-    done: false,
-    addedBy: state.deviceRole,
-    createdAt: Date.now()
-  });
+  await addOrIncrementShopItem(text, 1);
 });
 
 document.getElementById("project-form").addEventListener("submit", async (e) => {
@@ -1335,7 +1415,19 @@ document.getElementById("view-lists").addEventListener("click", async (e) => {
 
   if (listAction === "toggle-shop") {
     const item = state.shopping.find((i) => i.id === id);
-    if (item) await updateDoc(doc(db, "shopping", id), { done: !item.done });
+    if (item) {
+      haptic(15);
+      await updateDoc(doc(db, "shopping", id), { done: !item.done });
+    }
+  } else if (listAction === "inc-shop") {
+    const item = state.shopping.find((i) => i.id === id);
+    if (item) await updateDoc(doc(db, "shopping", id), { qty: (Number(item.qty) || 1) + 1 });
+  } else if (listAction === "dec-shop") {
+    const item = state.shopping.find((i) => i.id === id);
+    if (item) {
+      const next = Math.max(1, (Number(item.qty) || 1) - 1);
+      await updateDoc(doc(db, "shopping", id), { qty: next });
+    }
   } else if (listAction === "del-shop") {
     await deleteDoc(doc(db, "shopping", id));
   } else if (listAction === "toggle-proj") {
@@ -1403,6 +1495,7 @@ async function completeTask(taskId) {
   }
 
   await updateDoc(doc(db, "tasks", taskId), updates);
+  haptic(20);
   showToast(`"${task.name}" udført!`, { taskId });
 }
 
@@ -1630,8 +1723,7 @@ document.getElementById("btn-seed-tasks").addEventListener("click", async () => 
     { name: "Oprydning (hurtig runde)", owner: "me", intervalDays: 2, weight: 1, dueDate: today },
     { name: "Støvsugning", owner: "me", intervalDays: 3, weight: 2, dueDate: today },
     { name: "Tørre/vaske overflader", owner: "me", intervalDays: 4, weight: 2, dueDate: addDays(today, 1) },
-    { name: "Opvask (i hånden)", owner: "shared", intervalDays: 1, weight: 2, dueDate: today },
-    { name: "Rede katten", owner: "alternate", intervalDays: 2, weight: 1, dueDate: today }
+    { name: "Opvask (i hånden)", owner: "shared", intervalDays: 1, weight: 2, dueDate: today }
   ];
 
   const batch = writeBatch(db);
@@ -1665,6 +1757,25 @@ document.getElementById("week-list").addEventListener("click", (e) => {
   document.getElementById("day-status-me").value = data.me || "normal";
   document.getElementById("day-status-partner").value = data.partner || "normal";
   document.getElementById("day-note").value = data.note || "";
+
+  const today = todayStr();
+  const dayTasks = state.tasks.filter((t) =>
+    dateStr === today ? t.dueDate <= today : t.dueDate === dateStr
+  );
+  const previewEl = document.getElementById("day-tasks-preview");
+  if (dayTasks.length === 0) {
+    previewEl.innerHTML = `<span class="small muted">Ingen faste pligter planlagt denne dag.</span>`;
+  } else {
+    previewEl.innerHTML =
+      `<strong>Planlagte pligter (${dayTasks.length}):</strong><br>` +
+      dayTasks
+        .map(
+          (t) =>
+            `<span class="small">• ${escapeHtml(t.name)} (${escapeHtml(getOwnerLabel(t))}, ${t.weight} pt)</span>`
+        )
+        .join("<br>");
+  }
+
   modalDay.classList.remove("hidden");
 });
 
@@ -1716,6 +1827,7 @@ document.getElementById("btn-save-settings").addEventListener("click", async () 
   await setDoc(doc(db, "meta", "settings"), newSettings, { merge: true });
   showToast("Indstillinger gemt!");
 });
+
 // --- KATTE-TJEK (V4) ---
 const CAT_ITEMS = [
   { key: "water", label: "💧 Vand" },
@@ -1725,9 +1837,10 @@ const CAT_ITEMS = [
 ];
 
 function renderCatCheck() {
+  const card = document.getElementById("cat-check-card");
   const grid = document.getElementById("cat-check-grid");
   const countEl = document.getElementById("cat-check-count");
-  if (!grid || !countEl) return;
+  if (!card || !grid || !countEl) return;
 
   const catData = state.days[todayStr()]?.cat || {};
   let doneCount = 0;
@@ -1747,9 +1860,20 @@ function renderCatCheck() {
     `;
   }).join("");
 
-  countEl.textContent = `${doneCount} / ${CAT_ITEMS.length}`;
-  countEl.className = `badge ${doneCount === CAT_ITEMS.length ? "ok" : ""}`;
+  const allDone = doneCount === CAT_ITEMS.length;
+  countEl.textContent = allDone ? "Klaret (4/4)" : `${doneCount} / ${CAT_ITEMS.length}`;
+  countEl.className = `badge ${allDone ? "ok" : ""}`;
+  card.classList.toggle("is-complete", allDone);
+
+  const shouldCollapse = state.catCollapsed !== null ? state.catCollapsed : allDone;
+  card.classList.toggle("is-collapsed", shouldCollapse);
 }
+
+document.getElementById("cat-check-header").addEventListener("click", () => {
+  const card = document.getElementById("cat-check-card");
+  state.catCollapsed = !card.classList.contains("is-collapsed");
+  card.classList.toggle("is-collapsed", state.catCollapsed);
+});
 
 document.getElementById("cat-check-grid").addEventListener("click", async (e) => {
   const btn = e.target.closest(".cat-btn");
@@ -1760,6 +1884,8 @@ document.getElementById("cat-check-grid").addEventListener("click", async (e) =>
   const now = new Date();
   const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
 
+  haptic(15);
+  state.catCollapsed = null;
   await setDoc(
     doc(db, "days", today),
     { cat: { [key]: existing ? null : { by: state.deviceRole, time } } },
