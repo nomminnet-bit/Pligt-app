@@ -568,7 +568,7 @@ textarea {
   flex-shrink: 0;
 }
 
-.check-item.done .check-box { background: var(--success); border-color: var(--success); }
+.check-item.done .check-box { background: var(--success); border-color: var(--success); animation: popTap 0.22s ease; }
 .check-body { flex: 1; min-width: 0; }
 .check-title { font-weight: 600; word-break: break-word; }
 
@@ -821,7 +821,22 @@ input, select {
   border: 1px dashed var(--card-border);
   border-radius: var(--radius);
 }
-/* KATTE-TJEK */
+
+/* V4: HERO-KORT, KATTE-TJEK, KATEGORIER & MIKRO-ANIMATIONER */
+.hero-card.role-me {
+  background: linear-gradient(155deg, var(--me-bg) 0%, var(--surface) 62%);
+  border-color: var(--me-color);
+}
+
+.hero-card.role-partner {
+  background: linear-gradient(155deg, var(--partner-bg) 0%, var(--surface) 62%);
+  border-color: var(--partner-color);
+}
+
+.cat-header { cursor: pointer; user-select: none; }
+.cat-card.is-complete { border-color: var(--success); }
+.cat-card.is-collapsed .cat-grid { display: none; }
+
 .cat-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -840,15 +855,62 @@ input, select {
   align-items: flex-start;
   gap: 3px;
   text-align: left;
-  transition: transform 0.1s ease, border-color 0.2s ease, background 0.2s ease;
+  transition: transform 0.12s ease, border-color 0.2s ease, background 0.2s ease;
 }
 
-.cat-btn:active { transform: scale(0.97); }
+.cat-btn:active { transform: scale(0.96); }
 .cat-btn-title { font-size: 0.88rem; font-weight: 700; }
 .cat-btn-meta { font-size: 0.74rem; color: var(--muted); }
 
-.cat-btn.done-me { border-color: var(--me-color); background: var(--me-bg); }
+.cat-btn.done-me { border-color: var(--me-color); background: var(--me-bg); animation: popTap 0.22s ease; }
 .cat-btn.done-me .cat-btn-title { color: var(--me-color); }
 
-.cat-btn.done-partner { border-color: var(--partner-color); background: var(--partner-bg); }
+.cat-btn.done-partner { border-color: var(--partner-color); background: var(--partner-bg); animation: popTap 0.22s ease; }
 .cat-btn.done-partner .cat-btn-title { color: var(--partner-color); }
+
+@keyframes popTap {
+  0% { transform: scale(0.94); }
+  60% { transform: scale(1.04); }
+  100% { transform: scale(1); }
+}
+
+.shop-cat-title {
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin: 10px 2px 2px;
+}
+
+.qty-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 2px;
+}
+
+.qty-btn {
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 700;
+  font-size: 0.9rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.qty-val {
+  min-width: 18px;
+  text-align: center;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
