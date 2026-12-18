@@ -40,6 +40,368 @@
         <h1 id="header-title">I dag</h1>
         <p id="today-date" class="muted small"></p>
       </div>
+      <button id="header-profile-badge" class="profile-pill role-me" title="Skift aktiv profil">
+        <span class="role-dot"></span>
+        <span id="header-profile-name">Dig</span>
+      </button>
+    </header>
+
+    <main class="content">
+      <!-- FANE 1: I DAG -->
+      <section id="view-today" class="view active">
+        <div class="card">
+          <div class="row-between">
+            <span class="label-small">Din status i dag</span>
+            <span id="load-text" class="badge">0 / 5 point</span>
+          </div>
+          <div class="progress-track">
+            <div id="load-fill" class="progress-fill" style="width: 0%"></div>
+          </div>
+          <p id="load-warning" class="small muted hidden"></p>
+          <div id="today-status-pills" class="status-pills">
+            <button type="button" class="pill-btn active" data-status="normal">Normal</button>
+            <button type="button" class="pill-btn" data-status="busy">Travl</button>
+            <button type="button" class="pill-btn" data-status="away">Ikke hjemme</button>
+          </div>
+        </div>
+
+        <h2 class="section-title">Dine opgaver i dag</h2>
+        <div id="today-task-list" class="task-list"></div>
+
+        <div id="today-other-section" class="hidden">
+          <h2 class="section-title muted">Øvrige / kommende i dag</h2>
+          <div id="today-other-list" class="task-list"></div>
+        </div>
+
+        <details id="today-done-section" class="done-details hidden">
+          <summary class="done-summary">
+            <span>Klaret i dag</span>
+            <span id="today-done-count" class="badge ok">0</span>
+          </summary>
+          <div id="today-done-list" class="done-list"></div>
+        </details>
+      </section>
+
+      <!-- FANE 2: UGEPLAN -->
+      <section id="view-week" class="view hidden">
+        <p class="muted small mb-12">Tryk på en dag for at markere travlhed, ude-aftaler eller en kort note. Appen bruger det til at vurdere udskydelser.</p>
+        <div id="week-list" class="week-list"></div>
+      </section>
+
+      <!-- FANE 3: FÆLLES LISTER (INDKØB & PROJEKTER) -->
+      <section id="view-lists" class="view hidden">
+        <div class="subtabs mb-12">
+          <button type="button" class="subtab-btn active" data-subtab="shopping">Indkøb & Noter</button>
+          <button type="button" class="subtab-btn" data-subtab="projects">Projekter</button>
+        </div>
+
+        <!-- UNDERFANE A: INDKØB & NOTER -->
+        <div id="subview-shopping">
+          <form id="shopping-form" class="inline-form mb-12">
+            <input type="text" id="shopping-input" placeholder="F.eks. Opvaskesæbe, køkkenrulle..." required>
+            <button type="submit" class="btn btn-primary btn-sm">Tilføj</button>
+          </form>
+
+          <div id="shopping-list" class="check-list"></div>
+
+          <button id="btn-clear-shopping" class="btn btn-ghost btn-full mt-8 hidden">
+            Ryd afkrydsede
+          </button>
+        </div>
+
+        <!-- UNDERFANE B: PROJEKTER / ENGANGSOPGAVER -->
+        <div id="subview-projects" class="hidden">
+          <p class="muted small mb-12">Ting der skal klares på et tidspunkt uden fast dag – f.eks. ordne skur, hænge hylde op osv.</p>
+          <form id="project-form" class="card">
+            <label class="field">
+              Hvad skal ordnes?
+              <input type="text" id="project-input" placeholder="F.eks. Ordne skur" required>
+            </label>
+            <div class="inline-form">
+              <select id="project-owner">
+                <option value="shared">Fælles</option>
+                <option value="me">Mig</option>
+                <option value="partner">Kæresten</option>
+              </select>
+              <button type="submit" class="btn btn-primary btn-sm">Tilføj</button>
+            </div>
+          </form>
+
+          <div id="projects-list" class="check-list"></div>
+
+          <button id="btn-clear-projects" class="btn btn-ghost btn-full mt-8 hidden">
+            Ryd færdige projekter
+          </button>
+        </div>
+      </section>
+
+      <!-- FANE 4: OPGAVER -->
+      <section id="view-tasks" class="view hidden">
+        <div class="row-between mb-12">
+          <h2 class="section-title no-margin">Faste pligter</h2>
+          <button id="btn-new-task" class="btn btn-primary btn-sm">+ Ny opgave</button>
+        </div>
+
+        <div id="seed-banner" class="card info-card hidden">
+          <p><strong>Kom hurtigt i gang</strong></p>
+          <p class="small muted">Vil du indlæse standardopgaverne til jeres 1-værelses (Støvsugning, Oprydning, Overflader, Opvask og Rede katten)? Du kan altid rette eller slette dem bagefter.</p>
+          <button id="btn-seed-tasks" class="btn btn-primary btn-sm mt-8">Indlæs standardopgaver</button>
+        </div>
+
+        <div id="all-tasks-list" class="task-list"></div>
+      </section>
+
+      <!-- FANE 5: INDSTILLINGER -->
+      <section id="view-settings" class="view hidden">
+        <div class="card">
+          <h3>Denne telefon</h3>
+          <label class="field">
+            Hvem bruger denne enhed?
+            <select id="setting-device-role">
+              <option value="me">Mig</option>
+              <option value="partner">Kæresten</option>
+            </select>
+          </label>
+          <label class="field">
+            Tema
+            <select id="setting-theme">
+              <option value="system">Følg telefonen</option>
+              <option value="dark">Mørk (Dark Mode)</option>
+              <option value="light">Lys (Light Mode)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="card">
+          <h3>Husstand & grænser (synkroniseres)</h3>
+          <div class="grid-2">
+            <label class="field">
+              Dit navn (grøn)
+              <input type="text" id="setting-name-me" placeholder="Noah">
+            </label>
+            <label class="field">
+              Kærestens navn (pink)
+              <input type="text" id="setting-name-partner" placeholder="Sofie">
+            </label>
+          </div>
+          <div class="grid-2">
+            <label class="field">
+              Maks point (Normal dag)
+              <input type="number" id="setting-limit-normal" min="1" max="20" value="5">
+            </label>
+            <label class="field">
+              Maks point (Travl dag)
+              <input type="number" id="setting-limit-busy" min="0" max="15" value="2">
+            </label>
+          </div>
+          <button id="btn-save-settings" class="btn btn-primary btn-full mt-8">Gem indstillinger</button>
+        </div>
+
+        <div class="card">
+          <h3>Konto</h3>
+          <button id="btn-logout" class="btn btn-danger btn-full">Log ud</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- BUNDMENU (5 FANER MED SVG-IKONER) -->
+    <nav class="bottom-nav">
+      <button class="nav-btn active" data-tab="today">
+        <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+          <polyline points="22 4 12 14.01 9 11.01"/>
+        </svg>
+        <span>I dag</span>
+      </button>
+      <button class="nav-btn" data-tab="week">
+        <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+          <line x1="16" y1="2" x2="16" y2="6"/>
+          <line x1="8" y1="2" x2="8" y2="6"/>
+          <line x1="3" y1="10" x2="21" y2="10"/>
+        </svg>
+        <span>Ugeplan</span>
+      </button>
+      <button class="nav-btn" data-tab="lists">
+        <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>
+          <rect x="9" y="3" width="6" height="4" rx="1"/>
+          <line x1="9" y1="12" x2="15" y2="12"/>
+          <line x1="9" y1="16" x2="13" y2="16"/>
+        </svg>
+        <span>Lister</span>
+      </button>
+      <button class="nav-btn" data-tab="tasks">
+        <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="8" y1="6" x2="21" y2="6"/>
+          <line x1="8" y1="12" x2="21" y2="12"/>
+          <line x1="8" y1="18" x2="21" y2="18"/>
+          <line x1="3" y1="6" x2="3.01" y2="6"/>
+          <line x1="3" y1="12" x2="3.01" y2="12"/>
+          <line x1="3" y1="18" x2="3.01" y2="18"/>
+        </svg>
+        <span>Pligter</span>
+      </button>
+      <button class="nav-btn" data-tab="settings">
+        <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+        <span>Indstil.</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL: OPRET / REDIGER OPGAVE -->
+  <div id="modal-task" class="modal hidden">
+    <div class="modal-card">
+      <h2 id="modal-task-title">Ny opgave</h2>
+      <form id="task-form">
+        <input type="hidden" id="task-id">
+        <label class="field">
+          Navn på opgave
+          <input type="text" id="task-name" required placeholder="F.eks. Støvsugning">
+        </label>
+        <label class="field">
+          Hvem står for den?
+          <select id="task-owner">
+            <option value="me">Mig</option>
+            <option value="partner">Kæresten</option>
+            <option value="shared">Fælles (begge kan tage den)</option>
+            <option value="alternate">Skifte-tur (f.eks. katten)</option>
+          </select>
+        </label>
+        <div class="grid-2">
+          <label class="field">
+            Interval (dage)
+            <input type="number" id="task-interval" min="1" max="90" value="2" required>
+          </label>
+          <label class="field">
+            Tyngde (point)
+            <select id="task-weight">
+              <option value="1">1 - Let (5-10 min)</option>
+              <option value="2" selected>2 - Mellem (15 min)</option>
+              <option value="3">3 - Tung (30+ min)</option>
+            </select>
+          </label>
+        </div>
+        <label class="field">
+          Næste gang
+          <input type="date" id="task-due" required>
+        </label>
+        <div class="modal-actions">
+          <button type="button" id="btn-delete-task" class="btn btn-danger hidden">Slet</button>
+          <div class="spacer"></div>
+          <button type="button" id="btn-close-task-modal" class="btn btn-ghost">Annuller</button>
+          <button type="submit" class="btn btn-primary">Gem</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: SMART UDSKYDELSE -->
+  <div id="modal-postpone" class="modal hidden">
+    <div class="modal-card">
+      <h2 id="postpone-title">Vil du virkelig udskyde?</h2>
+      <div id="postpone-streak-warning" class="callout danger-callout mb-12 hidden"></div>
+      <p id="postpone-message" class="mb-12"></p>
+      <div id="postpone-details" class="callout mb-12"></div>
+      <p id="postpone-suggestion" class="small muted mb-12 hidden"></p>
+      <label class="field">
+        Ryk til dato
+        <input type="date" id="postpone-target-date">
+      </label>
+      <div class="modal-actions stack-mobile">
+        <button type="button" id="btn-postpone-do-today" class="btn btn-primary btn-full">Okay, jeg klarer den i dag</button>
+        <button type="button" id="btn-postpone-confirm" class="btn btn-ghost btn-full">Udskyd alligevel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: DAG-STATUS I UGEPLAN -->
+  <div id="modal-day" class="modal hidden">
+    <div class="modal-card">
+      <h2 id="modal-day-title">Rediger dag</h2>
+      <form id="day-form">
+        <input type="hidden" id="day-date-input">
+        <label class="field">
+          <span id="day-label-me">Din status</span>
+          <select id="day-status-me">
+            <option value="normal">Normal</option>
+            <option value="busy">Travl</option>
+            <option value="away">Ikke hjemme</option>
+          </select>
+        </label>
+        <label class="field">
+          <span id="day-label-partner">Kærestens status</span>
+          <select id="day-status-partner">
+            <option value="normal">Normal</option>
+            <option value="busy">Travl</option>
+            <option value="away">Ikke hjemme</option>
+          </select>
+        </label>
+        <label class="field">
+          Kort note (valgfri)
+          <input type="text" id="day-note" placeholder="F.eks. Ude at spise / Arbejder sent">
+        </label>
+        <div class="modal-actions">
+          <button type="button" id="btn-close-day-modal" class="btn btn-ghost">Annuller</button>
+          <button type="submit" class="btn btn-primary">Gem</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- FORTRYD-TOAST -->
+  <div id="toast" class="toast hidden">
+    <span id="toast-text">Opgave udført</span>
+    <button id="toast-undo" class="toast-btn">Fortryd</button>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Hjemmepligter</title>
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Pligter">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <!-- LOGIN SKÆRM -->
+  <section id="auth-screen" class="auth-screen">
+    <div class="auth-card">
+      <div class="auth-logo">✓</div>
+      <h1>Hjemmepligter</h1>
+      <p class="muted">Log ind med jeres fælles husstandskonto</p>
+      <form id="login-form">
+        <label>
+          E-mail
+          <input type="email" id="login-email" required autocomplete="email" placeholder="hjem@pligter.dk">
+        </label>
+        <label>
+          Adgangskode
+          <input type="password" id="login-password" required autocomplete="current-password" placeholder="••••••••">
+        </label>
+        <p id="login-error" class="error-text hidden"></p>
+        <button type="submit" class="btn btn-primary btn-full">Log ind</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- HOVED-APP -->
+  <div id="app-shell" class="app-shell hidden">
+    <header class="top-bar">
+      <div>
+        <h1 id="header-title">I dag</h1>
+        <p id="today-date" class="muted small"></p>
+      </div>
       <button id="header-profile-badge" class="profile-pill" title="Skift aktiv profil">Dig</button>
     </header>
 
