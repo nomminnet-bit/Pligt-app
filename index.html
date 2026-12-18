@@ -4,12 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Hjemmepligter</title>
-  <link rel="manifest" href="./manifest.json">
+  <link rel="manifest" href="./manifest.json?v=2">
   <meta name="theme-color" content="#0f172a">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Pligter">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?v=2">
 </head>
 <body>
   <!-- LOGIN SKÆRM -->
@@ -42,7 +42,7 @@
       </div>
       <button id="header-profile-badge" class="profile-pill role-me" title="Skift aktiv profil">
         <span class="role-dot"></span>
-        <span id="header-profile-name">Dig</span>
+        <span id="header-profile-name">Noah</span>
       </button>
     </header>
 
@@ -88,19 +88,29 @@
         <div id="week-list" class="week-list"></div>
       </section>
 
-      <!-- FANE 3: FÆLLES LISTER (INDKØB & PROJEKTER) -->
+      <!-- FANE 3: FÆLLES LISTER (INDKØB, MAD, VARER, PROJEKTER) -->
       <section id="view-lists" class="view hidden">
-        <div class="subtabs mb-12">
-          <button type="button" class="subtab-btn active" data-subtab="shopping">Indkøb & Noter</button>
+        <div class="subtabs subtabs-4 mb-12">
+          <button type="button" class="subtab-btn active" data-subtab="shopping">Indkøb</button>
+          <button type="button" class="subtab-btn" data-subtab="meals">Mad</button>
+          <button type="button" class="subtab-btn" data-subtab="products">Varer</button>
           <button type="button" class="subtab-btn" data-subtab="projects">Projekter</button>
         </div>
+
+        <!-- FÆLLES AUTO-FORSLAG FRA VAREDATABASEN -->
+        <datalist id="products-datalist"></datalist>
 
         <!-- UNDERFANE A: INDKØB & NOTER -->
         <div id="subview-shopping">
           <form id="shopping-form" class="inline-form mb-12">
-            <input type="text" id="shopping-input" placeholder="F.eks. Opvaskesæbe, køkkenrulle..." required>
+            <input type="text" id="shopping-input" list="products-datalist" placeholder="F.eks. Opvaskesæbe, Mælk..." required>
             <button type="submit" class="btn btn-primary btn-sm">Tilføj</button>
           </form>
+
+          <div id="shopping-total-bar" class="total-bar hidden">
+            <span>Estimeret pris (mangler)</span>
+            <strong id="shopping-total-amount">0 kr.</strong>
+          </div>
 
           <div id="shopping-list" class="check-list"></div>
 
@@ -109,7 +119,47 @@
           </button>
         </div>
 
-        <!-- UNDERFANE B: PROJEKTER / ENGANGSOPGAVER -->
+        <!-- UNDERFANE B: MAD-IDÉBANK -->
+        <div id="subview-meals" class="hidden">
+          <div class="row-between mb-12">
+            <div id="recipe-filters" class="filter-pills">
+              <button type="button" class="filter-btn active" data-tier="all">Alle</button>
+              <button type="button" class="filter-btn" data-tier="cheap">Billig</button>
+              <button type="button" class="filter-btn" data-tier="medium">Mellem</button>
+              <button type="button" class="filter-btn" data-tier="luxury">Luksus</button>
+            </div>
+            <button id="btn-new-recipe" class="btn btn-primary btn-sm">+ Ny ret</button>
+          </div>
+
+          <div id="recipes-list" class="task-list"></div>
+        </div>
+
+        <!-- UNDERFANE C: VAREDATABASE -->
+        <div id="subview-products" class="hidden">
+          <div class="card">
+            <div class="row-between mb-12">
+              <h3 class="no-margin">Tilføj vare & ca.-pris</h3>
+              <button type="button" id="btn-toggle-bulk" class="btn btn-ghost btn-sm">Hurtig-tilføj</button>
+            </div>
+
+            <form id="product-form" class="inline-form">
+              <input type="text" id="product-name-input" placeholder="Varenavn (f.eks. Mælk)" required>
+              <input type="number" id="product-price-input" class="input-price" step="0.5" min="0" placeholder="Kr." required>
+              <button type="submit" class="btn btn-primary btn-sm">Gem</button>
+            </form>
+
+            <div id="bulk-product-box" class="bulk-box hidden">
+              <p class="small muted mb-8">Skriv én vare pr. linje med pris til sidst (eller indsæt tekst fra en digital bon):</p>
+              <textarea id="bulk-product-text" rows="5" placeholder="Mælk 14&#10;Hakket oksekød 45&#10;Pasta 12,50&#10;Hakkede tomater 8"></textarea>
+              <button type="button" id="btn-bulk-import" class="btn btn-primary btn-full mt-8">Gem alle linjer</button>
+            </div>
+          </div>
+
+          <input type="search" id="product-search" class="mb-12" placeholder="Søg i jeres varer...">
+          <div id="products-list" class="check-list"></div>
+        </div>
+
+        <!-- UNDERFANE D: PROJEKTER / ENGANGSOPGAVER -->
         <div id="subview-projects" class="hidden">
           <p class="muted small mb-12">Ting der skal klares på et tidspunkt uden fast dag – f.eks. ordne skur, hænge hylde op osv.</p>
           <form id="project-form" class="card">
@@ -120,8 +170,8 @@
             <div class="inline-form">
               <select id="project-owner">
                 <option value="shared">Fælles</option>
-                <option value="me">Mig</option>
-                <option value="partner">Kæresten</option>
+                <option value="me">Noah</option>
+                <option value="partner">Sofie</option>
               </select>
               <button type="submit" class="btn btn-primary btn-sm">Tilføj</button>
             </div>
@@ -158,8 +208,8 @@
           <label class="field">
             Hvem bruger denne enhed?
             <select id="setting-device-role">
-              <option value="me">Mig</option>
-              <option value="partner">Kæresten</option>
+              <option value="me">Noah</option>
+              <option value="partner">Sofie</option>
             </select>
           </label>
           <label class="field">
@@ -265,8 +315,8 @@
         <label class="field">
           Hvem står for den?
           <select id="task-owner">
-            <option value="me">Mig</option>
-            <option value="partner">Kæresten</option>
+            <option value="me">Noah</option>
+            <option value="partner">Sofie</option>
             <option value="shared">Fælles (begge kan tage den)</option>
             <option value="alternate">Skifte-tur (f.eks. katten)</option>
           </select>
@@ -293,6 +343,90 @@
           <button type="button" id="btn-delete-task" class="btn btn-danger hidden">Slet</button>
           <div class="spacer"></div>
           <button type="button" id="btn-close-task-modal" class="btn btn-ghost">Annuller</button>
+          <button type="submit" class="btn btn-primary">Gem</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: OPRET / REDIGER RET -->
+  <div id="modal-recipe" class="modal hidden">
+    <div class="modal-card">
+      <h2 id="modal-recipe-title">Ny ret</h2>
+      <form id="recipe-form">
+        <input type="hidden" id="recipe-id">
+        <label class="field">
+          Navn på ret
+          <input type="text" id="recipe-name" required placeholder="F.eks. Pasta kødsovs">
+        </label>
+        <div class="grid-2">
+          <label class="field">
+            Kategori / tid (valgfri)
+            <input type="text" id="recipe-tag" placeholder="F.eks. Hurtig (20 min)">
+          </label>
+          <label class="field">
+            Note (valgfri)
+            <input type="text" id="recipe-note" placeholder="F.eks. Nok til 2 dage">
+          </label>
+        </div>
+
+        <div class="ing-builder">
+          <span class="label-small">Ingredienser (nye varer med pris gemmes i Varedatabasen)</span>
+          <div class="ing-inputs mt-8">
+            <input type="text" id="ing-name" list="products-datalist" placeholder="Vare (f.eks. Pasta)">
+            <input type="number" id="ing-qty" class="input-qty" min="1" max="20" value="1" title="Antal">
+            <input type="number" id="ing-price" class="input-price" step="0.5" min="0" placeholder="Kr.">
+            <button type="button" id="btn-add-ing" class="btn btn-primary btn-sm">+</button>
+          </div>
+          <div id="recipe-ing-list" class="ing-list"></div>
+          <div class="row-between mt-8">
+            <span class="small muted">Beregnet ca.-pris:</span>
+            <strong id="recipe-draft-total">0 kr.</strong>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" id="btn-delete-recipe" class="btn btn-danger hidden">Slet</button>
+          <div class="spacer"></div>
+          <button type="button" id="btn-close-recipe-modal" class="btn btn-ghost">Annuller</button>
+          <button type="submit" class="btn btn-primary">Gem ret</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: SEND RET TIL INDKØBSLISTE -->
+  <div id="modal-recipe-shop" class="modal hidden">
+    <div class="modal-card">
+      <h2 id="recipe-shop-title">Send til indkøbsliste</h2>
+      <p class="small muted mb-12">Fjern flueben ved det, I allerede har derhjemme:</p>
+      <div id="recipe-shop-list" class="check-list mb-12"></div>
+      <div class="modal-actions">
+        <button type="button" id="btn-close-recipe-shop" class="btn btn-ghost">Annuller</button>
+        <div class="spacer"></div>
+        <button type="button" id="btn-confirm-recipe-shop" class="btn btn-primary">Tilføj til indkøb</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: REDIGER VARE I VAREDATABASE -->
+  <div id="modal-product" class="modal hidden">
+    <div class="modal-card">
+      <h2>Rediger vare</h2>
+      <form id="product-edit-form">
+        <input type="hidden" id="edit-product-id">
+        <label class="field">
+          Varenavn
+          <input type="text" id="edit-product-name" required>
+        </label>
+        <label class="field">
+          Ca.-pris (kr.)
+          <input type="number" id="edit-product-price" step="0.5" min="0" required>
+        </label>
+        <div class="modal-actions">
+          <button type="button" id="btn-delete-product" class="btn btn-danger">Slet</button>
+          <div class="spacer"></div>
+          <button type="button" id="btn-close-product-modal" class="btn btn-ghost">Annuller</button>
           <button type="submit" class="btn btn-primary">Gem</button>
         </div>
       </form>
@@ -352,12 +486,12 @@
     </div>
   </div>
 
-  <!-- FORTRYD-TOAST -->
+  <!-- TOAST -->
   <div id="toast" class="toast hidden">
     <span id="toast-text">Opgave udført</span>
     <button id="toast-undo" class="toast-btn">Fortryd</button>
   </div>
 
-  <script type="module" src="./app.js"></script>
+  <script type="module" src="./app.js?v=2"></script>
 </body>
 </html>
