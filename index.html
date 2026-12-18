@@ -3,25 +3,27 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Hjemmepligter</title>
-  <link rel="manifest" href="./manifest.json?v=2">
+  <title>Det Skøre Hus</title>
+  <link rel="manifest" href="./manifest.json?v=3">
+  <link rel="icon" type="image/png" href="./icon.png?v=3">
+  <link rel="apple-touch-icon" href="./icon.png?v=3">
   <meta name="theme-color" content="#0f172a">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Pligter">
-  <link rel="stylesheet" href="./style.css?v=2">
+  <meta name="apple-mobile-web-app-title" content="Det Skøre Hus">
+  <link rel="stylesheet" href="./style.css?v=3">
 </head>
 <body>
   <!-- LOGIN SKÆRM -->
   <section id="auth-screen" class="auth-screen">
     <div class="auth-card">
-      <div class="auth-logo">✓</div>
-      <h1>Hjemmepligter</h1>
+      <img src="./icon.png?v=3" alt="Det Skøre Hus" class="auth-logo-img">
+      <h1>Det Skøre Hus</h1>
       <p class="muted">Log ind med jeres fælles husstandskonto</p>
       <form id="login-form">
         <label>
           E-mail
-          <input type="email" id="login-email" required autocomplete="email" placeholder="hjem@pligter.dk">
+          <input type="email" id="login-email" required autocomplete="email" placeholder="detskoerehus@pligter.dk">
         </label>
         <label>
           Adgangskode
@@ -73,7 +75,7 @@
           <div id="today-other-list" class="task-list"></div>
         </div>
 
-        <details id="today-done-section" class="done-details hidden">
+        <details id="today-done-section" class="done-details hidden" open>
           <summary class="done-summary">
             <span>Klaret i dag</span>
             <span id="today-done-count" class="badge ok">0</span>
@@ -97,7 +99,6 @@
           <button type="button" class="subtab-btn" data-subtab="projects">Projekter</button>
         </div>
 
-        <!-- FÆLLES AUTO-FORSLAG FRA VAREDATABASEN -->
         <datalist id="products-datalist"></datalist>
 
         <!-- UNDERFANE A: INDKØB & NOTER -->
@@ -159,7 +160,7 @@
           <div id="products-list" class="check-list"></div>
         </div>
 
-        <!-- UNDERFANE D: PROJEKTER / ENGANGSOPGAVER -->
+        <!-- UNDERFANE D: PROJEKTER -->
         <div id="subview-projects" class="hidden">
           <p class="muted small mb-12">Ting der skal klares på et tidspunkt uden fast dag – f.eks. ordne skur, hænge hylde op osv.</p>
           <form id="project-form" class="card">
@@ -204,7 +205,7 @@
       <!-- FANE 5: INDSTILLINGER -->
       <section id="view-settings" class="view hidden">
         <div class="card">
-          <h3>Denne telefon</h3>
+          <h3>Denne telefon (kun for dig)</h3>
           <label class="field">
             Hvem bruger denne enhed?
             <select id="setting-device-role">
@@ -213,11 +214,22 @@
             </select>
           </label>
           <label class="field">
-            Tema
+            Lys / Mørk tilstand
             <select id="setting-theme">
               <option value="system">Følg telefonen</option>
               <option value="dark">Mørk (Dark Mode)</option>
               <option value="light">Lys (Light Mode)</option>
+            </select>
+          </label>
+          <label class="field">
+            Farvetema & kanter
+            <select id="setting-accent">
+              <option value="auto">Følg profil (Grøn / Pink)</option>
+              <option value="green">Grøn</option>
+              <option value="pink">Pink (Girly)</option>
+              <option value="rose">Soft Rose</option>
+              <option value="lavender">Lavendel</option>
+              <option value="neutral">Neutral Blå</option>
             </select>
           </label>
         </div>
@@ -248,55 +260,68 @@
         </div>
 
         <div class="card">
-          <h3>Konto</h3>
+          <h3>Om appen</h3>
+          <button id="btn-open-changelog" class="btn btn-ghost btn-full mb-12">Se opdateringer & versioner (v3.0)</button>
           <button id="btn-logout" class="btn btn-danger btn-full">Log ud</button>
         </div>
       </section>
     </main>
 
-    <!-- BUNDMENU (5 FANER MED SVG-IKONER) -->
+    <!-- BUNDMENU (5 FANER MED SVG-IKONER & BADGES) -->
     <nav class="bottom-nav">
       <button class="nav-btn active" data-tab="today">
-        <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
-          <polyline points="22 4 12 14.01 9 11.01"/>
-        </svg>
+        <span class="nav-icon-wrap">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+            <polyline points="22 4 12 14.01 9 11.01"/>
+          </svg>
+          <span id="badge-today" class="nav-badge hidden">0</span>
+        </span>
         <span>I dag</span>
       </button>
       <button class="nav-btn" data-tab="week">
-        <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
-          <line x1="16" y1="2" x2="16" y2="6"/>
-          <line x1="8" y1="2" x2="8" y2="6"/>
-          <line x1="3" y1="10" x2="21" y2="10"/>
-        </svg>
+        <span class="nav-icon-wrap">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+            <line x1="16" y1="2" x2="16" y2="6"/>
+            <line x1="8" y1="2" x2="8" y2="6"/>
+            <line x1="3" y1="10" x2="21" y2="10"/>
+          </svg>
+        </span>
         <span>Ugeplan</span>
       </button>
       <button class="nav-btn" data-tab="lists">
-        <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>
-          <rect x="9" y="3" width="6" height="4" rx="1"/>
-          <line x1="9" y1="12" x2="15" y2="12"/>
-          <line x1="9" y1="16" x2="13" y2="16"/>
-        </svg>
+        <span class="nav-icon-wrap">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>
+            <rect x="9" y="3" width="6" height="4" rx="1"/>
+            <line x1="9" y1="12" x2="15" y2="12"/>
+            <line x1="9" y1="16" x2="13" y2="16"/>
+          </svg>
+          <span id="badge-lists" class="nav-badge hidden">0</span>
+        </span>
         <span>Lister</span>
       </button>
       <button class="nav-btn" data-tab="tasks">
-        <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <line x1="8" y1="6" x2="21" y2="6"/>
-          <line x1="8" y1="12" x2="21" y2="12"/>
-          <line x1="8" y1="18" x2="21" y2="18"/>
-          <line x1="3" y1="6" x2="3.01" y2="6"/>
-          <line x1="3" y1="12" x2="3.01" y2="12"/>
-          <line x1="3" y1="18" x2="3.01" y2="18"/>
-        </svg>
+        <span class="nav-icon-wrap">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="8" y1="6" x2="21" y2="6"/>
+            <line x1="8" y1="12" x2="21" y2="12"/>
+            <line x1="8" y1="18" x2="21" y2="18"/>
+            <line x1="3" y1="6" x2="3.01" y2="6"/>
+            <line x1="3" y1="12" x2="3.01" y2="12"/>
+            <line x1="3" y1="18" x2="3.01" y2="18"/>
+          </svg>
+        </span>
         <span>Pligter</span>
       </button>
       <button class="nav-btn" data-tab="settings">
-        <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="3"/>
-          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-        </svg>
+        <span class="nav-icon-wrap">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </span>
         <span>Indstil.</span>
       </button>
     </nav>
@@ -409,7 +434,7 @@
     </div>
   </div>
 
-  <!-- MODAL: REDIGER VARE I VAREDATABASE -->
+  <!-- MODAL: REDIGER VARE -->
   <div id="modal-product" class="modal hidden">
     <div class="modal-card">
       <h2>Rediger vare</h2>
@@ -486,12 +511,57 @@
     </div>
   </div>
 
+  <!-- MODAL: OPDATERINGER & VERSIONER -->
+  <div id="modal-changelog" class="modal hidden">
+    <div class="modal-card">
+      <h2>Opdateringer – Det Skøre Hus</h2>
+      <div class="changelog-list">
+        <div class="changelog-item">
+          <span class="badge ok">v3.0 · Seneste</span>
+          <ul>
+            <li>Nyt navn (Det Skøre Hus) og perserkat-logo til hjemmeskærmen.</li>
+            <li>Personlige farvetemaer & kantfarver pr. telefon (Grøn, Pink, Soft Rose, Lavendel m.fl.).</li>
+            <li>Permanent "Fortryd"-knap under Klaret i dag.</li>
+            <li>Tæller-badges i bundmenuen og iOS-sløring.</li>
+            <li>Denne opdateringsside.</li>
+          </ul>
+        </div>
+        <div class="changelog-item">
+          <span class="badge">v2.0</span>
+          <ul>
+            <li>Fælles Varedatabase med ca.-priser og Hurtig-tilføj.</li>
+            <li>Mad-idébank med automatisk prisklasse (Billig / Mellem / Luksus) og 1-tryks overførsel til indkøbslisten.</li>
+            <li>Estimeret totalpris på indkøbslisten.</li>
+          </ul>
+        </div>
+        <div class="changelog-item">
+          <span class="badge">v1.5</span>
+          <ul>
+            <li>Farvekodning: Noah (grøn), Sofie (pink) og Fælles (50/50 grøn/pink).</li>
+            <li>"Klaret i dag"-oversigt og "Sidst gjort"-historik.</li>
+            <li>Smartere udskydelse med 7-dages scan og advarsel ved gentagne udskydelser.</li>
+          </ul>
+        </div>
+        <div class="changelog-item">
+          <span class="badge">v1.0</span>
+          <ul>
+            <li>Faste pligter med point-barometer, ugeplan, delt indkøbsliste og projekter.</li>
+            <li>Live-synkronisering i realtid via Firebase.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="btn-close-changelog" class="btn btn-primary btn-full">Luk</button>
+      </div>
+    </div>
+  </div>
+
   <!-- TOAST -->
   <div id="toast" class="toast hidden">
     <span id="toast-text">Opgave udført</span>
     <button id="toast-undo" class="toast-btn">Fortryd</button>
   </div>
 
-  <script type="module" src="./app.js?v=2"></script>
+  <script type="module" src="./app.js?v=3"></script>
 </body>
 </html>
