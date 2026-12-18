@@ -236,6 +236,113 @@ body {
   border-color: var(--primary);
 }
 
+/* SUBTABS & CHECKLISTS (INDKØB + PROJEKTER) */
+.subtabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 4px;
+  border-radius: 12px;
+}
+
+.subtab-btn {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  padding: 9px 10px;
+  border-radius: 9px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.subtab-btn.active {
+  background: var(--primary);
+  color: var(--primary-text);
+}
+
+.inline-form {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.inline-form input,
+.inline-form select {
+  flex: 1;
+}
+
+.check-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.check-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-shadow: var(--shadow);
+}
+
+.check-item.done {
+  opacity: 0.6;
+}
+
+.check-item.done .check-title {
+  text-decoration: line-through;
+}
+
+.check-box {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 2px solid var(--muted);
+  background: transparent;
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.check-item.done .check-box {
+  background: var(--success);
+  border-color: var(--success);
+}
+
+.check-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.check-title {
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.icon-delete {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 1.15rem;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+
+.icon-delete:hover {
+  color: var(--danger);
+}
+
 /* TASK CARDS */
 .task-list {
   display: flex;
@@ -367,14 +474,14 @@ input, select {
   gap: 6px;
 }
 
-.btn-sm { padding: 8px 12px; font-size: 0.85rem; min-height: 36px; }
+.btn-sm { padding: 8px 14px; font-size: 0.85rem; min-height: 36px; }
 .btn-full { width: 100%; }
 .btn-primary { background: var(--primary); color: var(--primary-text); }
 .btn-success { background: var(--success); color: #ffffff; flex: 1; }
 .btn-ghost { background: var(--surface-2); color: var(--text); }
 .btn-danger { background: var(--danger); color: #ffffff; }
 
-/* BOTTOM NAV */
+/* BOTTOM NAV (5 FANER) */
 .bottom-nav {
   position: fixed;
   bottom: 0;
@@ -385,8 +492,8 @@ input, select {
   background: var(--surface);
   border-top: 1px solid var(--border);
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  padding: 6px 4px calc(8px + env(safe-area-inset-bottom));
+  grid-template-columns: repeat(5, 1fr);
+  padding: 6px 2px calc(8px + env(safe-area-inset-bottom));
   z-index: 20;
 }
 
@@ -398,13 +505,13 @@ input, select {
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 600;
   padding: 6px 0;
   cursor: pointer;
 }
 
-.nav-icon { font-size: 1.2rem; }
+.nav-icon { font-size: 1.15rem; }
 .nav-btn.active { color: var(--primary); }
 
 /* MODALS */
